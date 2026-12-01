@@ -75,3 +75,9 @@ backend/scripts/smoke_*.py
 
 .gsd/
 .planning/
+
+# Graphify — artefatos locais (não versionar)
+graphify-out/
+.graphify_labels.json.sig
+.graphify_root
+.claude

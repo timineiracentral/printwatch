@@ -22,6 +22,7 @@ from app.simpress.services import (
     document_store,
     invoices_service,
     links_service,
+    paid_service,
     send_claims,
     variants,
 )
@@ -49,6 +50,33 @@ _STAGE_ADVANCE = {
     "reminded_10d": "reminded_10d",
     "overdue_urgent": "overdue_urgent",
 }
+
+# Estágios do botão "Pago" (D-10/D-11, D-13). O recheck +7d reusa o mesmo envio
+# com outro estágio — ver services/button_reconfirm.py.
+PAGO_STAGE = "pago_buttons"
+RECONFIRM_STAGE = "pago_reconfirm"
+
+
+class Pacer:
+    """D-07/D-08: 20–60s entre POSTs e 60–300s a cada 30 POSTs."""
+
+    def __init__(self, sleep: Callable[[float], Awaitable[None]]) -> None:
+        self._sleep = sleep
+        self.post_count = 0
+
+    async def before_post(self) -> None:
+        if self.post_count > 0:
+            await self._sleep(random.uniform(20, 60))
+
+    async def after_post(self) -> None:
+        self.post_count += 1
+        if self.post_count % 30 == 0:
+            await self._sleep(random.uniform(60, 300))
+
+
+def pago_claim_part(confirm_cycle: int | None) -> str:
+    """Parte do claim por ciclo — `SendClaim.part` tem 16 chars."""
+    return f"c{int(confirm_cycle or 0)}"
 
 
 class RemindInProgress(Exception):
@@ -206,6 +234,135 @@ async def _try_send_template(
     return True, 200, None
 
 
+async def _try_send_buttons(
+    client: Any,
+    *,
+    number: str,
+    template_name: str,
+    language: str,
+    variables: dict[str, Any],
+) -> tuple[bool, int | None, str | None]:
+    try:
+        result = await client.send_buttons(
+            number=number,
+            template_name=template_name,
+            language=language,
+            variables=variables,
+        )
+    except Exception as exc:
+        return False, None, _sanitize_error(str(exc))
+    if isinstance(result, dict):
+        if result.get("error") is True or (result.get("status") or 0) >= 400:
+            return False, result.get("status"), None
+        provider_id = result.get("id")
+        return True, result.get("status"), str(provider_id) if provider_id else None
+    return True, 200, None
+
+
+def pago_template_variables(*, contact_name: str, invoice: Any) -> dict[str, Any]:
+    """Body do template de confirmação.
+
+    ponytail: teto = `{{1}}` nome, `{{2}}` nota. O template QUICK_REPLY ainda não
+    existe na Meta; quem criar precisa usar essa ordem, ou ajustar aqui junto.
+    """
+    return {"body_text": [contact_name or "cliente", str(invoice.invoice_number)]}
+
+
+async def send_pago_buttons(
+    db: Session,
+    client: Any,
+    invoice: Any,
+    *,
+    stage: str,
+    pacer: Pacer,
+    wa_mode: str,
+) -> int:
+    """Envia o botão "Pago" a cada contato ativo, buttons-only (D-10/D-11).
+
+    Claim por `confirm_cycle × contato` registrado só no sucesso; nunca mexe em
+    `confirm_cycle` (dono único = `paid_service.apply_user_pago`, D-15).
+    Sem `ZAP_TEMPLATE_PAGO` a função é no-op — confirmação desligada.
+    """
+    template_name = simpress_settings.zap_template_pago
+    if not template_name or wa_mode != "oficial":
+        return 0
+    if paid_service.is_hard_stop(paid_service.signals_for(invoice)):
+        return 0
+
+    contacts = links_service.list_contacts_for_cnpj(
+        db, invoice.cnpj_id, include_inactive=False
+    )
+    if not contacts:
+        return 0
+
+    part = pago_claim_part(getattr(invoice, "confirm_cycle", 0))
+    sent = 0
+    for contact in contacts:
+        if send_claims.has_claim(
+            db,
+            invoice_id=invoice.id,
+            stage=stage,
+            contact_id=contact.id,
+            part=part,
+        ):
+            continue
+
+        digits = phone.normalize_phone(contact.phone)
+        try:
+            phone.validate_phone(digits)
+        except ValueError:
+            continue
+
+        await pacer.before_post()
+        ok, http_status, provider_id = await _try_send_buttons(
+            client,
+            number=digits,
+            template_name=template_name,
+            language=simpress_settings.zap_template_lang,
+            variables=pago_template_variables(
+                contact_name=contact.name or "", invoice=invoice
+            ),
+        )
+        audit_service.append_audit(
+            db,
+            channel="whatsapp",
+            part="buttons",
+            stage=stage,
+            outcome="ok" if ok else "fail",
+            contact_id=contact.id,
+            contact_name=contact.name,
+            contact_phone=digits,
+            http_status=http_status,
+            provider_message_id=provider_id,
+            variant_id=template_name if ok else None,
+        )
+        await pacer.after_post()
+        if ok:
+            send_claims.record_success(
+                db,
+                invoice_id=invoice.id,
+                stage=stage,
+                contact_id=contact.id,
+                part=part,
+                provider_message_id=provider_id,
+            )
+            sent += 1
+    return sent
+
+
+async def _send_pago_after_launch(
+    db: Session, client: Any, invoice: Any, *, pacer: Pacer, wa_mode: str
+) -> int:
+    """D-10: só depois que o lançamento fechou para todos os contatos."""
+    if paid_service.blocks_cadence_drip(paid_service.signals_for(invoice)):
+        return 0
+    if not _stage_complete_for_invoice(db, invoice, "new"):
+        return 0
+    return await send_pago_buttons(
+        db, client, invoice, stage=PAGO_STAGE, pacer=pacer, wa_mode=wa_mode
+    )
+
+
 async def _resolve_whatsapp_mode(client: Any) -> str:
     forced = (simpress_settings.zap_whatsapp_mode or "auto").strip().lower()
     if forced in ("oficial", "qr"):
@@ -269,18 +426,14 @@ async def run_remind_batch(
         raise RemindInProgress()
     _send_active = True
 
-    post_count = 0
+    pacer = Pacer(_sleep)
 
     # D-07/D-08: pauses obrigatórias — 20–60s entre POSTs; 60–300s a cada 30 POSTs
     async def _pace_before_post() -> None:
-        if post_count > 0:
-            await _sleep(random.uniform(20, 60))
+        await pacer.before_post()
 
     async def _pace_after_post() -> None:
-        nonlocal post_count
-        post_count += 1
-        if post_count % 30 == 0:
-            await _sleep(random.uniform(60, 300))
+        await pacer.after_post()
 
     try:
         async with _SEND_LOCK:
@@ -322,6 +475,12 @@ async def run_remind_batch(
                     invoice, today, stage_complete
                 )
                 if due_stage is None:
+                    # Retry do botão Pago nos dias em que o drip não tem nada a
+                    # fazer — sem isso um envio que falhou no lançamento nunca
+                    # voltaria, porque o gate de cadência já disse None.
+                    summary.sent_count += await _send_pago_after_launch(
+                        db, client, invoice, pacer=pacer, wa_mode=wa_mode
+                    )
                     continue
 
                 contacts = links_service.list_contacts_for_cnpj(
@@ -536,8 +695,13 @@ async def run_remind_batch(
                         db.add(invoice)
                         db.commit()
 
+                # Mesmo dia do lançamento: o botão sai logo depois do lembrete.
+                summary.sent_count += await _send_pago_after_launch(
+                    db, client, invoice, pacer=pacer, wa_mode=wa_mode
+                )
+
             if min_posts_for_test is not None:
-                while post_count < min_posts_for_test:
+                while pacer.post_count < min_posts_for_test:
                     await _pace_before_post()
                     ok, _, _ = await _try_send_text(
                         client,

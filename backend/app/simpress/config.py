@@ -29,6 +29,9 @@ class SimpressSettings:
     zap_template_lang: str = (
         os.environ.get("ZAP_TEMPLATE_LANG", "pt_BR").strip() or "pt_BR"
     )
+    # Template Meta com botão QUICK_REPLY "Pago" (PAID-03/04). Vazio = confirmação
+    # por botão desligada: o pipeline não envia e o recheck +7d não roda.
+    zap_template_pago: str = os.environ.get("ZAP_TEMPLATE_PAGO", "").strip()
     # CTA URL dinâmica no Meta (…/docs/{{1}}); envia só o token em variables.buttons
     zap_template_button_dynamic: bool = _truthy(
         os.environ.get("ZAP_TEMPLATE_BUTTON_DYNAMIC", "false")

@@ -123,6 +123,32 @@ class ZapResponderClient:
             payload["variables"] = variables
         return await self._send(payload)
 
+    async def send_buttons(
+        self,
+        *,
+        number: str,
+        template_name: str = "",
+        language: str | None = None,
+        variables: dict[str, Any] | None = None,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        """Confirmação "Pago" — no canal Oficial o botão vive em template APPROVED.
+
+        O spike 004 provou que o provider QR (uazapi) rejeita ``type: buttons``
+        em todas as variantes, então não há caminho freeform: sem template
+        configurado isto falha alto em vez de postar um shape que não entrega.
+        """
+        name = (template_name or simpress_settings.zap_template_pago).strip()
+        if not name:
+            raise ZapSendError("ZAP_TEMPLATE_PAGO não configurado")
+        return await self.send_template(
+            number=number,
+            template_name=name,
+            language=language or simpress_settings.zap_template_lang,
+            variables=variables,
+            **extra,
+        )
+
     async def detect_channel(self) -> str:
         """Retorna ``qr``, ``oficial`` ou ``none``."""
         r = await self._client.get(f"/api/whatsapp/{self._session_id}")

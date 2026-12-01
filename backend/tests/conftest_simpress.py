@@ -146,17 +146,20 @@ class FakeZap:
         fail_text: bool = False,
         fail_document: bool = False,
         fail_template: bool = False,
+        fail_buttons: bool = False,
         channel: str = "qr",
     ) -> None:
         self._connected = connected
         self._fail_text = fail_text
         self._fail_document = fail_document
         self._fail_template = fail_template
+        self._fail_buttons = fail_buttons
         self._channel = channel
         self.is_connected_calls = 0
         self.text_calls: list[dict[str, Any]] = []
         self.document_calls: list[dict[str, Any]] = []
         self.template_calls: list[dict[str, Any]] = []
+        self.buttons_calls: list[dict[str, Any]] = []
 
     async def is_connected(self) -> bool:
         self.is_connected_calls += 1
@@ -213,6 +216,28 @@ class FakeZap:
         if self._fail_template:
             return {"error": True, "status": 400}
         return {"error": False, "status": 200, "id": "fake-zap-template"}
+
+    async def send_buttons(
+        self,
+        *,
+        number: str,
+        template_name: str = "",
+        language: str = "pt_BR",
+        variables: dict[str, Any] | None = None,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        self.buttons_calls.append(
+            {
+                "number": number,
+                "template_name": template_name,
+                "language": language,
+                "variables": variables or {},
+                **extra,
+            }
+        )
+        if self._fail_buttons:
+            return {"error": True, "status": 400}
+        return {"error": False, "status": 200, "id": "fake-zap-buttons"}
 
 
 @pytest.fixture

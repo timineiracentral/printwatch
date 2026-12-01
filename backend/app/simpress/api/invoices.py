@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.simpress.db.models import Invoice
 from app.simpress.db.session import get_simpress_db
 from app.simpress.schemas.invoice import InvoiceRead
-from app.simpress.services import invoices_service, paid_service
+from app.simpress.services import audit_service, invoices_service, paid_service
 from app.simpress.services.invoices_service import OPEN_STATUSES
 
 router = APIRouter()
@@ -55,6 +55,10 @@ def settle_invoice(
 ) -> InvoiceRead:
     inv = _get_invoice_or_404(db, invoice_id)
     paid_service.admin_settle(db, inv)
+    audit_service.append_audit(
+        db, channel="admin", part="override", stage="admin_settle",
+        outcome="ok", invoice_id=inv.id,
+    )
     return _invoice_read(inv)
 
 
@@ -67,4 +71,8 @@ def resume_invoice(
     if inv.status not in OPEN_STATUSES:
         raise HTTPException(status_code=409, detail="portal already closed")
     paid_service.admin_resume(db, inv)
+    audit_service.append_audit(
+        db, channel="admin", part="override", stage="admin_resume",
+        outcome="ok", invoice_id=inv.id,
+    )
     return _invoice_read(inv)

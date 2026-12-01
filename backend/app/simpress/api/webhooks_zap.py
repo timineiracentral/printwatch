@@ -190,5 +190,6 @@ def zap_inbound(
         contact_name=contact.name,
         contact_phone=digits,
         provider_message_id=message_id,
+        invoice_id=inv.id,
     )
     return {"ok": True, "applied": True, "invoice_id": inv.id}

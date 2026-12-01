@@ -335,6 +335,7 @@ async def send_pago_buttons(
             contact_id=contact.id,
             contact_name=contact.name,
             contact_phone=digits,
+            invoice_id=invoice.id,
             http_status=http_status,
             provider_message_id=provider_id,
             variant_id=template_name if ok else None,
@@ -514,6 +515,7 @@ async def run_remind_batch(
                                 contact_id=contact.id,
                                 contact_name=contact.name,
                                 contact_phone=digits,
+                                invoice_id=invoice.id,
                             )
                             continue
 
@@ -567,6 +569,7 @@ async def run_remind_batch(
                                 contact_id=contact.id,
                                 contact_name=contact.name,
                                 contact_phone=digits,
+                                invoice_id=invoice.id,
                                 http_status=http_status,
                                 provider_message_id=provider_id,
                                 variant_id=simpress_settings.zap_template_remind
@@ -622,6 +625,7 @@ async def run_remind_batch(
                                     contact_id=contact.id,
                                     contact_name=contact.name,
                                     contact_phone=digits,
+                                    invoice_id=invoice.id,
                                     http_status=http_status,
                                     provider_message_id=provider_id,
                                     variant_id=variant_id if ok else None,
@@ -656,6 +660,7 @@ async def run_remind_batch(
                                     contact_id=contact.id,
                                     contact_name=contact.name,
                                     contact_phone=digits,
+                                    invoice_id=invoice.id,
                                 )
                                 await _pace_after_post()
                                 continue
@@ -676,6 +681,7 @@ async def run_remind_batch(
                                 contact_id=contact.id,
                                 contact_name=contact.name,
                                 contact_phone=digits,
+                                invoice_id=invoice.id,
                                 http_status=http_status,
                                 provider_message_id=provider_id,
                             )

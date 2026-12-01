@@ -69,6 +69,7 @@ def test_d17_response_fields_are_summary_shape(
         "http_status",
         "provider_message_id",
         "variant_id",
+        "invoice_id",
     }
     for key in rows[0].keys():
         assert key in allowed, f"campo inesperado no audit: {key}"

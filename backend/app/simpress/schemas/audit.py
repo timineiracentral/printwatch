@@ -24,3 +24,4 @@ class MessageAuditRead(BaseModel):
     http_status: Optional[int] = None
     variant_id: Optional[str] = None
     provider_message_id: Optional[str] = None
+    invoice_id: Optional[int] = None

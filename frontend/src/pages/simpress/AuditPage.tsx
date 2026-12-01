@@ -14,11 +14,17 @@ const STAGE_LABELS: Record<string, string> = {
   reminded_5d: '+5 dias',
   reminded_10d: '+10 dias',
   overdue_urgent: 'Urgente',
+  // D-13 — estágios Pago (19-04/19-05 emitem estas chaves).
+  pago_buttons: 'Confirmação Pago',
+  pago_reconfirm: 'Recheck Pago',
+  pago_inbound: 'Pago (WhatsApp)',
 }
 
 const PART_LABELS: Record<string, string> = {
   text: 'Texto',
   document: 'Documento',
+  buttons: 'Botões',
+  inbound: 'Resposta',
 }
 
 function formatTimestamp(iso: string): string {

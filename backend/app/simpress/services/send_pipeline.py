@@ -225,11 +225,17 @@ def _oficial_template_variables(
     doc_url: str | None,
     file_name: str,
 ) -> dict[str, Any]:
-    """Variáveis Zap/Meta para ``printwatch_fatura_lembrete``.
+    """Variáveis Zap/Meta para ``printwatch_fatura_lembrete_v2``.
 
     body_text: nome, nota, referencia, valor, vencimento, link.
-    header_document + buttons URL quando houver doc_url (CTA "Acessar Documentos").
+
+    ponytail: não envia ``header_document``. Live 2026-12-01: ZIP/PDF no header
+    devolve wamid mas frequentemente não chega no handset; SEMHDR (só body+CTA)
+    entregou e o download funcionou. Teto: anexo no bubble. Upgrade: hospedar PDF
+    que a Meta aceite de forma confiável, ou media id upload via Zap.
+    ``file_name`` mantido na assinatura p/ callers; unused enquanto sem header.
     """
+    _ = file_name
     variables: dict[str, Any] = {
         "body_text": [
             contact_name or "cliente",
@@ -240,12 +246,10 @@ def _oficial_template_variables(
             doc_url or "",
         ]
     }
-    if doc_url:
-        # HEADER DOCUMENT no template Meta; body {{6}} + CTA cobrem se a API rejeitar.
-        variables["header_document"] = {"link": doc_url, "filename": file_name}
-        # OpenAPI Zap: variables.buttons[].type=URL + content[].value
+    if doc_url and simpress_settings.zap_template_button_dynamic:
+        token = doc_url.rstrip("/").rsplit("/", 1)[-1]
         variables["buttons"] = [
-            {"type": "URL", "content": [{"type": "text", "value": doc_url}]}
+            {"type": "URL", "content": [{"type": "text", "value": token}]}
         ]
     return variables
 
@@ -381,9 +385,6 @@ async def run_remind_batch(
                             doc_url=doc_url,
                             file_name=file_name,
                         )
-                        # Sem URL pública: ainda tenta template só com body (sem header doc)
-                        if not doc_url:
-                            variables.pop("header_document", None)
 
                         await _pace_before_post()
                         ok, http_status, provider_id = await _try_send_template(
@@ -393,22 +394,6 @@ async def run_remind_batch(
                             language=simpress_settings.zap_template_lang,
                             variables=variables,
                         )
-                        # Se header_document rejeitado, retry só body+link
-                        if (
-                            not ok
-                            and doc_url
-                            and "header_document" in variables
-                        ):
-                            variables.pop("header_document", None)
-                            await _pace_after_post()
-                            await _pace_before_post()
-                            ok, http_status, provider_id = await _try_send_template(
-                                client,
-                                number=digits,
-                                template_name=simpress_settings.zap_template_remind,
-                                language=simpress_settings.zap_template_lang,
-                                variables=variables,
-                            )
 
                         audit_service.append_audit(
                             db,

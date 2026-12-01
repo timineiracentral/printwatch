@@ -37,6 +37,9 @@ def test_oficial_sends_template_and_claims_both_parts(
     monkeypatch.setattr(
         sp.simpress_settings, "zap_template_lang", "pt_BR", raising=False
     )
+    monkeypatch.setattr(
+        sp.simpress_settings, "zap_template_button_dynamic", False, raising=False
+    )
     monkeypatch.setenv("PUBLIC_BASE_URL", PUBLIC_BASE_URL_TEST)
     zap = FakeZap(channel="oficial")
     summary = asyncio.run(
@@ -53,6 +56,32 @@ def test_oficial_sends_template_and_claims_both_parts(
     assert call["template_name"] == "printwatch_fatura_lembrete"
     vars_ = call["variables"]
     assert "body_text" in vars_
-    assert "header_document" in vars_
-    assert vars_["buttons"][0]["type"] == "URL"
-    assert vars_["buttons"][0]["content"][0]["value"].startswith(PUBLIC_BASE_URL_TEST)
+    assert "header_document" not in vars_
+    assert "buttons" not in vars_  # dynamic flag off
+    assert vars_["body_text"][5].startswith(PUBLIC_BASE_URL_TEST)
+
+
+def test_oficial_dynamic_button_sends_token_suffix(
+    simpress_session: Any, monkeypatch: Any
+) -> None:
+    sp = _send_pipeline()
+    monkeypatch.setattr(sp.simpress_settings, "zap_whatsapp_mode", "oficial", raising=False)
+    monkeypatch.setattr(
+        sp.simpress_settings, "zap_template_remind", "printwatch_fatura_lembrete_v2", raising=False
+    )
+    monkeypatch.setattr(
+        sp.simpress_settings, "zap_template_button_dynamic", True, raising=False
+    )
+    monkeypatch.setenv("PUBLIC_BASE_URL", PUBLIC_BASE_URL_TEST)
+    zap = FakeZap(channel="oficial")
+    summary = asyncio.run(
+        sp.run_remind_batch(
+            simpress_session, zap_factory=lambda: zap, sleep=lambda _s: asyncio.sleep(0)
+        )
+    )
+    assert summary.sent_count >= 1
+    vars_ = zap.template_calls[0]["variables"]
+    assert "header_document" not in vars_
+    assert "buttons" in vars_
+    token = vars_["body_text"][5].rstrip("/").rsplit("/", 1)[-1]
+    assert vars_["buttons"][0]["content"][0]["value"] == token

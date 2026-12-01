@@ -29,6 +29,10 @@ class SimpressSettings:
     zap_template_lang: str = (
         os.environ.get("ZAP_TEMPLATE_LANG", "pt_BR").strip() or "pt_BR"
     )
+    # CTA URL dinâmica no Meta (…/docs/{{1}}); envia só o token em variables.buttons
+    zap_template_button_dynamic: bool = _truthy(
+        os.environ.get("ZAP_TEMPLATE_BUTTON_DYNAMIC", "false")
+    )
     # Destinatário único de smoke/dev (DDI+DDD+número); não usado pelo cron
     zap_phone_test: str = os.environ.get("ZAP_PHONE_TEST", "").strip()
     # ISO-02: webhook auth secret — env only, never on Invoice/schemas/UI

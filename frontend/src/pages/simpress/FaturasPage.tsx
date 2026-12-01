@@ -1,6 +1,6 @@
 import { format, parseISO } from 'date-fns'
 import { FileText } from 'lucide-react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { ConfirmDialog } from '../../components/settings/ConfirmDialog'
@@ -18,8 +18,16 @@ import {
   useSimpressInvoices,
 } from '../../hooks/useSimpressInvoices'
 import { formatBrl } from '../../lib/format'
+import { formatTimestamp, stageLabel } from '../../lib/simpressLabels'
+import type { InvoiceScope } from '../../types/api'
+import { InvoiceOpsDetail } from '../../components/simpress/InvoiceOpsDetail'
 
-const COLUMNS = 7
+const COLUMNS = 9
+const SCOPES: [InvoiceScope, string][] = [
+  ['open', 'Em aberto'],
+  ['closed', 'Encerradas'],
+  ['all', 'Todas'],
+]
 
 function formatDueDate(iso: string | null): string {
   if (!iso) return '—'
@@ -33,9 +41,16 @@ export function FaturasPage() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 300)
+  const [scope, setScope] = useState<InvoiceScope>('open')
+  const [expandedId, setExpandedId] = useState<number | null>(null)
   const { data, isLoading, isError, refetch } = useSimpressInvoices(
     debouncedSearch.trim() || undefined,
+    scope,
   )
+  const changeScope = (s: InvoiceScope) => {
+    setScope(s)
+    setExpandedId(null)
+  }
   const { list: cnpjList } = useSimpressCnpjs()
   const settle = useSettleInvoice()
   const resume = useResumeInvoice()
@@ -122,7 +137,20 @@ export function FaturasPage() {
         </div>
       ) : null}
 
-      <div className="mb-4 flex justify-end">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1">
+          {SCOPES.map(([value, label]) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={scope === value ? 'secondary' : 'ghost'}
+              aria-pressed={scope === value}
+              onClick={() => changeScope(value)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
         <SettingsSearch value={search} onChange={setSearch} placeholder="Buscar por CNPJ ou nota" />
       </div>
 
@@ -137,6 +165,8 @@ export function FaturasPage() {
                 <Th>Valor</Th>
                 <Th>Vencimento</Th>
                 <Th>Boleto (ZIP)</Th>
+                <Th>Estágio</Th>
+                <Th>Envios</Th>
                 <Th>Ações</Th>
               </Thead>
             <Tbody>
@@ -153,10 +183,16 @@ export function FaturasPage() {
                         actionLabel="Cadastrar CNPJ"
                         onAction={() => navigate('/simpress/cnpjs')}
                       />
+                    ) : scope === 'closed' ? (
+                      <EmptyState
+                        icon={<FileText className="mx-auto size-10" />}
+                        heading="Nenhuma fatura encerrada"
+                        body="Faturas pagas no portal ou quitadas manualmente aparecem aqui."
+                      />
                     ) : (
                       <EmptyState
                         icon={<FileText className="mx-auto size-10" />}
-                        heading="Nenhuma fatura em aberto"
+                        heading={scope === 'all' ? 'Nenhuma fatura' : 'Nenhuma fatura em aberto'}
                         body="Quando a sincronização encontrar faturas vencidas ou a vencer, elas aparecerão aqui."
                         actionLabel="Ir para Sincronização"
                         onAction={() => navigate('/simpress/sync')}
@@ -171,16 +207,22 @@ export function FaturasPage() {
                     : null
 
                   return (
-                  <tr key={inv.id}>
+                  <Fragment key={inv.id}>
+                  <tr>
                     <Td className="font-mono text-xs">{inv.cnpj}</Td>
                     <Td className="font-mono text-xs">{inv.invoice_number}</Td>
                     <Td>
                       <div className="flex flex-wrap gap-1">
                         {inv.status === 'Vencido' ? (
                           <Badge variant="warning">Vencido</Badge>
+                        ) : inv.stop_origin === 'portal' ? (
+                          <Badge>{inv.status}</Badge>
                         ) : (
                           <Badge>A vencer</Badge>
                         )}
+                        {inv.stop_origin === 'admin' ? (
+                          <Badge variant="warning">Quitada (admin)</Badge>
+                        ) : null}
                         {inv.user_paid_pending_recheck ? (
                           <Badge
                             variant="warning"
@@ -212,15 +254,75 @@ export function FaturasPage() {
                       )}
                     </Td>
                     <Td>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setSettleId(inv.id)}
-                      >
-                        Marcar quitada
-                      </Button>
+                      <div>{stageLabel(inv.reminder_stage)}</div>
+                      {inv.launch_date ? (
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          Lançada em {format(parseISO(inv.launch_date), 'dd/MM/yyyy')}
+                        </p>
+                      ) : (
+                        <p
+                          className="text-xs text-[var(--text-secondary)]"
+                          title="Entra na cadência na próxima sincronização."
+                        >
+                          Sem lançamento
+                        </p>
+                      )}
+                    </Td>
+                    <Td>
+                      {inv.last_send_at ? (
+                        <span>
+                          {formatTimestamp(inv.last_send_at)}
+                          {inv.last_send_stage ? ` · ${stageLabel(inv.last_send_stage)}` : ''}
+                        </span>
+                      ) : (
+                        <span className="text-[var(--text-tertiary)]">Nenhum envio</span>
+                      )}
+                      {inv.fail_count > 0 ? (
+                        <div className="mt-1">
+                          <Badge
+                            variant="danger"
+                            title={
+                              inv.last_fail_at
+                                ? `Última falha: ${formatTimestamp(inv.last_fail_at)}`
+                                : undefined
+                            }
+                          >
+                            {`${inv.fail_count} ${inv.fail_count === 1 ? 'falha' : 'falhas'}`}
+                          </Badge>
+                        </div>
+                      ) : null}
+                    </Td>
+                    <Td>
+                      <div className="flex flex-wrap gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-expanded={expandedId === inv.id}
+                          onClick={() => setExpandedId(expandedId === inv.id ? null : inv.id)}
+                        >
+                          Detalhes
+                        </Button>
+                        {inv.stop_origin === null || inv.stop_origin === 'soft' ? (
+                          <Button variant="ghost" size="sm" onClick={() => setSettleId(inv.id)}>
+                            Marcar quitada
+                          </Button>
+                        ) : null}
+                        {inv.admin_settled && !inv.portal_paid ? (
+                          <Button variant="ghost" size="sm" onClick={() => setResumeId(inv.id)}>
+                            Retomar lembretes
+                          </Button>
+                        ) : null}
+                      </div>
                     </Td>
                   </tr>
+                  {expandedId === inv.id ? (
+                    <tr className="bg-[var(--surface-subtle,transparent)]">
+                      <Td colSpan={COLUMNS}>
+                        <InvoiceOpsDetail invoice={inv} />
+                      </Td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                   )
                 })
               )}

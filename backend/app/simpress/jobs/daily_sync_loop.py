@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from app.simpress.config import simpress_settings
 from app.simpress.db.session import SimpressSessionLocal
-from app.simpress.services import send_pipeline, sync_service
+from app.simpress.services import button_reconfirm, send_pipeline, sync_service
 
 logger = logging.getLogger(__name__)
 _TZ = ZoneInfo(simpress_settings.timezone)
@@ -54,6 +54,12 @@ async def daily_sync_loop() -> None:
                         pass
                     except Exception:
                         logger.exception("daily remind batch falhou")
+                    # Ordem sync → remind → recheck (D-14): o botão +7d sai depois
+                    # do drip do dia, nunca no lugar dele.
+                    try:
+                        await button_reconfirm.process_due_async(db)
+                    except Exception:
+                        logger.exception("recheck +7d falhou")
             finally:
                 db.close()
         except Exception:

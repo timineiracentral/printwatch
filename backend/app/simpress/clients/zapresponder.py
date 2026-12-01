@@ -123,6 +123,17 @@ class ZapResponderClient:
             payload["variables"] = variables
         return await self._send(payload)
 
+    async def list_templates(self) -> list[dict[str, Any]]:
+        """Catálogo Meta da sessão. Lista vazia em qualquer falha — quem chama decide."""
+        r = await self._client.get(f"/api/whatsapp/templates/{self._session_id}")
+        if r.status_code >= 400:
+            return []
+        data = r.json() if r.content else {}
+        items = data.get("templates") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return []
+        return [t for t in items if isinstance(t, dict)]
+
     async def send_buttons(
         self,
         *,

@@ -160,6 +160,17 @@ class FakeZap:
         self.document_calls: list[dict[str, Any]] = []
         self.template_calls: list[dict[str, Any]] = []
         self.buttons_calls: list[dict[str, Any]] = []
+        self.templates: list[dict[str, Any]] = [
+            {
+                "name": os.environ.get("ZAP_TEMPLATE_PAGO", "") or "fake_pago",
+                "status": "APPROVED",
+                "language": "pt_BR",
+                "components": [
+                    {"type": "BODY", "text": "Oi, {{1}}! Fatura {{2}} já foi paga?"},
+                    {"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": "Pago"}]},
+                ],
+            }
+        ]
 
     async def is_connected(self) -> bool:
         self.is_connected_calls += 1
@@ -216,6 +227,10 @@ class FakeZap:
         if self._fail_template:
             return {"error": True, "status": 400}
         return {"error": False, "status": 200, "id": "fake-zap-template"}
+
+    async def list_templates(self) -> list[dict[str, Any]]:
+        """Catálogo fake — por padrão o template de Pago pede 2 variáveis."""
+        return self.templates
 
     async def send_buttons(
         self,

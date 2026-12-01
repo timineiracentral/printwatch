@@ -262,13 +262,117 @@ async def _try_send_buttons(
     return True, 200, None
 
 
-def pago_template_variables(*, contact_name: str, invoice: Any) -> dict[str, Any]:
-    """Body do template de confirmação.
+_POSITIONAL_PLACEHOLDER = re.compile(r"\{\{\s*(\d+)\s*\}\}")
+_NAMED_PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 
-    ponytail: teto = `{{1}}` nome, `{{2}}` nota. O template QUICK_REPLY ainda não
-    existe na Meta; quem criar precisa usar essa ordem, ou ajustar aqui junto.
+
+@dataclass(frozen=True)
+class TemplateBody:
+    """Variáveis que o BODY de um template Meta pede."""
+
+    slots: int = 0
+    named: tuple[str, ...] = ()
+
+
+def body_placeholders(template: dict[str, Any]) -> TemplateBody:
+    """Conta `{{1}}…{{n}}` (ou coleta `{{nome}}`) no BODY do template."""
+    text = ""
+    for component in template.get("components") or []:
+        if isinstance(component, dict) and component.get("type") == "BODY":
+            text = component.get("text") or ""
+            break
+    numbers = {int(n) for n in _POSITIONAL_PLACEHOLDER.findall(text)}
+    named = tuple(dict.fromkeys(_NAMED_PLACEHOLDER.findall(text)))
+    return TemplateBody(slots=max(numbers) if numbers else 0, named=named)
+
+
+def find_template(
+    templates: list[dict[str, Any]], name: str
+) -> dict[str, Any] | None:
+    for template in templates:
+        if (template.get("name") or "") == name:
+            return template
+    return None
+
+
+def pago_template_variables(
+    *, contact_name: str, invoice: Any, slots: int
+) -> dict[str, Any]:
+    """Body do template de confirmação, cortado/completado para `slots`.
+
+    A Meta recusa o envio (#100) quando a contagem não bate com o template, por
+    isso quem manda é o template, não esta lista. Sobrando posição, vai string
+    vazia — melhor um campo em branco do que o envio inteiro recusado.
     """
-    return {"body_text": [contact_name or "cliente", str(invoice.invoice_number)]}
+    if slots <= 0:
+        return {}
+    amount = getattr(invoice, "amount", None)
+    values = [
+        contact_name or "cliente",
+        str(invoice.invoice_number),
+        f"{amount:.2f}" if amount is not None else "",
+        _due_date_str(invoice),
+        str(getattr(invoice, "reference", "") or ""),
+    ]
+    values.extend([""] * max(0, slots - len(values)))
+    return {"body_text": values[:slots]}
+
+
+class PagoTemplate:
+    """Resolve uma vez por batch quantas variáveis o template de Pago pede.
+
+    `slots()` devolve None quando não dá para enviar com segurança: template
+    ausente do catálogo, ou com variáveis nomeadas — o wrapper Zap só aceita
+    `body_text` posicional, então `{{nome}}` não teria como ser preenchido.
+    """
+
+    def __init__(self, db: Session, client: Any) -> None:
+        self._db = db
+        self._client = client
+        self._resolved = False
+        self._slots: int | None = None
+
+    def _refuse(self, reason: str) -> None:
+        audit_service.append_audit(
+            self._db,
+            channel="whatsapp",
+            part="batch",
+            stage=PAGO_STAGE,
+            outcome="fail",
+            contact_name=reason,
+        )
+
+    async def slots(self) -> int | None:
+        if self._resolved:
+            return self._slots
+        self._resolved = True
+
+        name = simpress_settings.zap_template_pago
+        if not name:
+            return None
+
+        lister = getattr(self._client, "list_templates", None)
+        if not callable(lister):
+            self._refuse("zap_pago_catalog_unavailable")
+            return None
+        try:
+            templates = await lister()
+        except Exception:
+            self._refuse("zap_pago_catalog_unavailable")
+            return None
+
+        template = find_template(templates, name)
+        if template is None:
+            self._refuse("zap_pago_template_missing")
+            return None
+
+        body = body_placeholders(template)
+        if body.named:
+            self._refuse("zap_pago_template_named_params")
+            return None
+
+        self._slots = body.slots
+        return self._slots
 
 
 async def send_pago_buttons(
@@ -279,6 +383,7 @@ async def send_pago_buttons(
     stage: str,
     pacer: Pacer,
     wa_mode: str,
+    pago: PagoTemplate,
 ) -> int:
     """Envia o botão "Pago" a cada contato ativo, buttons-only (D-10/D-11).
 
@@ -290,6 +395,10 @@ async def send_pago_buttons(
     if not template_name or wa_mode != "oficial":
         return 0
     if paid_service.is_hard_stop(paid_service.signals_for(invoice)):
+        return 0
+
+    slots = await pago.slots()
+    if slots is None:
         return 0
 
     contacts = links_service.contacts_for_cnpj(
@@ -323,7 +432,7 @@ async def send_pago_buttons(
             template_name=template_name,
             language=simpress_settings.zap_template_lang,
             variables=pago_template_variables(
-                contact_name=contact.name or "", invoice=invoice
+                contact_name=contact.name or "", invoice=invoice, slots=slots
             ),
         )
         audit_service.append_audit(
@@ -355,7 +464,13 @@ async def send_pago_buttons(
 
 
 async def _send_pago_after_launch(
-    db: Session, client: Any, invoice: Any, *, pacer: Pacer, wa_mode: str
+    db: Session,
+    client: Any,
+    invoice: Any,
+    *,
+    pacer: Pacer,
+    wa_mode: str,
+    pago: PagoTemplate,
 ) -> int:
     """D-10: só depois que o lançamento fechou para todos os contatos."""
     if paid_service.blocks_cadence_drip(paid_service.signals_for(invoice)):
@@ -363,7 +478,13 @@ async def _send_pago_after_launch(
     if not _stage_complete_for_invoice(db, invoice, "new"):
         return 0
     return await send_pago_buttons(
-        db, client, invoice, stage=PAGO_STAGE, pacer=pacer, wa_mode=wa_mode
+        db,
+        client,
+        invoice,
+        stage=PAGO_STAGE,
+        pacer=pacer,
+        wa_mode=wa_mode,
+        pago=pago,
     )
 
 
@@ -458,6 +579,7 @@ async def run_remind_batch(
                 return summary
 
             wa_mode = await _resolve_whatsapp_mode(client)
+            pago = PagoTemplate(db, client)
             if wa_mode == "oficial" and not simpress_settings.zap_template_remind:
                 audit_service.append_audit(
                     db,
@@ -484,7 +606,12 @@ async def run_remind_batch(
                         # fazer — sem isso um envio que falhou no lançamento nunca
                         # voltaria, porque o gate de cadência já disse None.
                         summary.sent_count += await _send_pago_after_launch(
-                            db, client, invoice, pacer=pacer, wa_mode=wa_mode
+                            db,
+                            client,
+                            invoice,
+                            pacer=pacer,
+                            wa_mode=wa_mode,
+                            pago=pago,
                         )
                         continue
 
@@ -707,7 +834,12 @@ async def run_remind_batch(
 
                     # Mesmo dia do lançamento: o botão sai logo depois do lembrete.
                     summary.sent_count += await _send_pago_after_launch(
-                        db, client, invoice, pacer=pacer, wa_mode=wa_mode
+                        db,
+                        client,
+                        invoice,
+                        pacer=pacer,
+                        wa_mode=wa_mode,
+                        pago=pago,
                     )
                 except Exception as exc:  # CR-02: uma fatura ruim não aborta o batch
                     logger.exception("remind batch: invoice %s failed", invoice.id)

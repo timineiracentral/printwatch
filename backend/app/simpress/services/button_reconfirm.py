@@ -88,6 +88,7 @@ async def process_due_async(
 
     wa_mode = await send_pipeline._resolve_whatsapp_mode(client)
     pacer = send_pipeline.Pacer(sleep or asyncio.sleep)
+    pago = send_pipeline.PagoTemplate(db, client)
 
     for invoice in due:
         summary.buttons_sent += await send_pipeline.send_pago_buttons(
@@ -97,6 +98,7 @@ async def process_due_async(
             stage=send_pipeline.RECONFIRM_STAGE,
             pacer=pacer,
             wa_mode=wa_mode,
+            pago=pago,
         )
     return summary
 

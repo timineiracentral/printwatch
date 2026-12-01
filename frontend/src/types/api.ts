@@ -415,6 +415,14 @@ export interface InvoiceRead {
   due_at: string | null
   reference: string | null
   has_zip: boolean
+  /** Portal fechou a fatura (computed no backend a partir do status). */
+  portal_paid: boolean
+  /** Hard stop manual do admin (Marcar quitada). */
+  admin_settled: boolean
+  /** Soft stop: contato confirmou "Pago" no WhatsApp e o portal segue aberto. */
+  user_paid_pending_recheck: boolean
+  /** Data (YYYY-MM-DD) do recheck +7d do soft stop. */
+  recheck_after: string | null
 }
 
 export interface SyncStatusRead {

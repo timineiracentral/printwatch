@@ -1,4 +1,4 @@
-"""Wave 0 RED — PAID-02 settle/resume HTTP (D-02, D-05, D-06, D-07)."""
+"""PAID-02 settle/resume HTTP (D-02, D-05, D-06, D-07)."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -63,7 +63,8 @@ def test_settle_sets_admin_settled_and_purges_zip(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body.get("admin_settled") is True
-    assert body.get("zip_token") in (None, "")
+    assert body.get("has_zip") is False
+    assert "zip_token" not in body
 
     open_list = simpress_client_on.get("/api/v1/simpress/invoices")
     assert open_list.status_code == 200

@@ -9,6 +9,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
+import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useSimpressCnpjs } from '../../hooks/useSimpressCnpjs'
@@ -23,10 +24,10 @@ import type { InvoiceScope } from '../../types/api'
 import { InvoiceOpsDetail } from '../../components/simpress/InvoiceOpsDetail'
 
 const COLUMNS = 9
-const SCOPES: [InvoiceScope, string][] = [
-  ['open', 'Em aberto'],
-  ['closed', 'Encerradas'],
-  ['all', 'Todas'],
+const SCOPES: { value: InvoiceScope; label: string }[] = [
+  { value: 'open', label: 'Em aberto' },
+  { value: 'closed', label: 'Encerradas' },
+  { value: 'all', label: 'Todas' },
 ]
 
 function formatDueDate(iso: string | null): string {
@@ -138,19 +139,12 @@ export function FaturasPage() {
       ) : null}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1">
-          {SCOPES.map(([value, label]) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={scope === value ? 'secondary' : 'ghost'}
-              aria-pressed={scope === value}
-              onClick={() => changeScope(value)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={SCOPES}
+          value={scope}
+          onChange={changeScope}
+          aria-label="Escopo das faturas"
+        />
         <SettingsSearch value={search} onChange={setSearch} placeholder="Buscar por CNPJ ou nota" />
       </div>
 
@@ -213,10 +207,10 @@ export function FaturasPage() {
                     <Td className="font-mono text-xs">{inv.invoice_number}</Td>
                     <Td>
                       <div className="flex flex-wrap gap-1">
-                        {inv.status === 'Vencido' ? (
+                        {inv.stop_origin === 'portal' ? (
+                          <Badge variant="muted">{inv.status}</Badge>
+                        ) : inv.status === 'Vencido' ? (
                           <Badge variant="warning">Vencido</Badge>
-                        ) : inv.stop_origin === 'portal' ? (
-                          <Badge>{inv.status}</Badge>
                         ) : (
                           <Badge>A vencer</Badge>
                         )}
@@ -298,6 +292,7 @@ export function FaturasPage() {
                           variant="ghost"
                           size="sm"
                           aria-expanded={expandedId === inv.id}
+                          aria-controls={`invoice-detail-${inv.id}`}
                           onClick={() => setExpandedId(expandedId === inv.id ? null : inv.id)}
                         >
                           Detalhes
@@ -316,7 +311,7 @@ export function FaturasPage() {
                     </Td>
                   </tr>
                   {expandedId === inv.id ? (
-                    <tr className="bg-[var(--surface-subtle,transparent)]">
+                    <tr id={`invoice-detail-${inv.id}`} className="!bg-[var(--row-stripe)]">
                       <Td colSpan={COLUMNS}>
                         <InvoiceOpsDetail invoice={inv} />
                       </Td>

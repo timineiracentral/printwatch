@@ -16,7 +16,7 @@ export function InvoiceOpsDetail({ invoice }: { invoice: InvoiceRead }) {
   return (
     <div className="space-y-4 py-2">
       <section>
-        <h3 className="mb-2 text-sm font-medium text-[var(--text-primary)]">Overrides</h3>
+        <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">Overrides</h3>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
           <div>
             <dt className="text-[var(--text-secondary)]">Quitada pelo admin</dt>
@@ -38,7 +38,7 @@ export function InvoiceOpsDetail({ invoice }: { invoice: InvoiceRead }) {
       </section>
 
       <section>
-        <h3 className="mb-2 text-sm font-medium text-[var(--text-primary)]">Histórico</h3>
+        <h3 className="mb-2 text-sm font-semibold text-[var(--text-primary)]">Histórico</h3>
         {isError ? (
           <ErrorBanner message="Erro ao carregar o histórico." onRetry={() => void refetch()} />
         ) : !isLoading && rows.length === 0 ? (

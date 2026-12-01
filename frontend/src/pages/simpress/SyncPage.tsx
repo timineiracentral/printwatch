@@ -37,9 +37,9 @@ export function SyncPage() {
 
   // A sync só consulta o portal para CNPJs ativos cadastrados: sem nenhum, ela
   // termina sem abrir o portal. O aviso aponta o próximo passo do usuário.
-  const noActiveCnpjs =
-    (cnpjList.isSuccess && (cnpjList.data?.length ?? 0) === 0) ||
-    summary?.no_active_cnpjs === true
+  // Depende só da lista atual — `summary.no_active_cnpjs` descreve o run passado
+  // e continuaria true depois do cadastro, até a próxima sincronização.
+  const hasNoCnpjs = cnpjList.isSuccess && (cnpjList.data?.length ?? 0) === 0
 
   async function handleSync() {
     setTriggerError(null)
@@ -89,7 +89,7 @@ export function SyncPage() {
         }
       />
 
-      {noActiveCnpjs ? (
+      {hasNoCnpjs ? (
         <Alert
           variant="warning"
           className="mb-4"
@@ -195,14 +195,20 @@ export function SyncPage() {
               <p className="mt-4 text-sm text-[var(--text-secondary)]">
                 Esta execução não consultou o portal: nenhum CNPJ ativo estava
                 cadastrado.{' '}
-                <button
-                  type="button"
-                  className="font-medium text-[var(--accent)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-                  onClick={() => navigate('/simpress/cnpjs')}
-                >
-                  Cadastrar um CNPJ
-                </button>{' '}
-                e sincronizar novamente.
+                {hasNoCnpjs ? (
+                  <>
+                    <button
+                      type="button"
+                      className="font-medium text-[var(--accent)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                      onClick={() => navigate('/simpress/cnpjs')}
+                    >
+                      Cadastrar um CNPJ
+                    </button>{' '}
+                    e sincronizar novamente.
+                  </>
+                ) : (
+                  'Sincronize novamente para buscar as faturas dos CNPJs cadastrados.'
+                )}
               </p>
             ) : null}
             {summary.cnpj_warnings.length > 0 ? (

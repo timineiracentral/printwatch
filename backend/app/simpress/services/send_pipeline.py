@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app.simpress import phone
+from app.simpress.config import simpress_settings
 from app.simpress.services import (
     audit_service,
     cadence_service,
@@ -180,6 +181,75 @@ async def _try_send_document(
     return True, 200, None
 
 
+async def _try_send_template(
+    client: Any,
+    *,
+    number: str,
+    template_name: str,
+    language: str,
+    variables: dict[str, Any],
+) -> tuple[bool, int | None, str | None]:
+    try:
+        result = await client.send_template(
+            number=number,
+            template_name=template_name,
+            language=language,
+            variables=variables,
+        )
+    except Exception as exc:
+        return False, None, _sanitize_error(str(exc))
+    if isinstance(result, dict):
+        if result.get("error") is True or (result.get("status") or 0) >= 400:
+            return False, result.get("status"), None
+        provider_id = result.get("id")
+        return True, result.get("status"), str(provider_id) if provider_id else None
+    return True, 200, None
+
+
+async def _resolve_whatsapp_mode(client: Any) -> str:
+    forced = (simpress_settings.zap_whatsapp_mode or "auto").strip().lower()
+    if forced in ("oficial", "qr"):
+        return forced
+    detect = getattr(client, "detect_channel", None)
+    if callable(detect):
+        mode = await detect()
+        if mode in ("oficial", "qr"):
+            return mode
+    return "qr"
+
+
+def _oficial_template_variables(
+    *,
+    contact_name: str,
+    fields: dict[str, str],
+    doc_url: str | None,
+    file_name: str,
+) -> dict[str, Any]:
+    """Variáveis Zap/Meta para ``printwatch_fatura_lembrete``.
+
+    body_text: nome, nota, referencia, valor, vencimento, link.
+    header_document + buttons URL quando houver doc_url (CTA "Acessar Documentos").
+    """
+    variables: dict[str, Any] = {
+        "body_text": [
+            contact_name or "cliente",
+            fields.get("invoice_number") or "",
+            fields.get("reference") or "",
+            fields.get("amount") or "",
+            fields.get("due_date") or "",
+            doc_url or "",
+        ]
+    }
+    if doc_url:
+        # HEADER DOCUMENT no template Meta; body {{6}} + CTA cobrem se a API rejeitar.
+        variables["header_document"] = {"link": doc_url, "filename": file_name}
+        # OpenAPI Zap: variables.buttons[].type=URL + content[].value
+        variables["buttons"] = [
+            {"type": "URL", "content": [{"type": "text", "value": doc_url}]}
+        ]
+    return variables
+
+
 async def run_remind_batch(
     db: Session,
     *,
@@ -226,6 +296,20 @@ async def run_remind_batch(
                 summary.aborted = True
                 return summary
 
+            wa_mode = await _resolve_whatsapp_mode(client)
+            if wa_mode == "oficial" and not simpress_settings.zap_template_remind:
+                audit_service.append_audit(
+                    db,
+                    channel="whatsapp",
+                    part="batch",
+                    stage="",
+                    outcome="fail",
+                    contact_name="zap_template_missing",
+                )
+                summary.aborted = True
+                summary.errors.append("ZAP_TEMPLATE_REMIND required for oficial mode")
+                return summary
+
             today = _sp_today()
 
             for invoice in invoices_service.list_open_invoices(db):
@@ -264,6 +348,102 @@ async def run_remind_batch(
                             contact_name=contact.name,
                             contact_phone=digits,
                         )
+                        continue
+
+                    if wa_mode == "oficial":
+                        # Um POST template cobre texto+doc (D-15 adaptado ao Oficial).
+                        already_text = send_claims.has_claim(
+                            db,
+                            invoice_id=invoice.id,
+                            stage=due_stage,
+                            contact_id=contact.id,
+                            part="text",
+                        )
+                        already_doc = send_claims.has_claim(
+                            db,
+                            invoice_id=invoice.id,
+                            stage=due_stage,
+                            contact_id=contact.id,
+                            part="document",
+                        )
+                        if already_text and already_doc:
+                            continue
+
+                        doc_url: str | None = None
+                        try:
+                            doc_url = document_store.public_url(invoice)
+                        except ValueError:
+                            doc_url = None
+                        file_name = f"boleto-{invoice.invoice_number}.zip"
+                        variables = _oficial_template_variables(
+                            contact_name=contact.name or "",
+                            fields=fields,
+                            doc_url=doc_url,
+                            file_name=file_name,
+                        )
+                        # Sem URL pública: ainda tenta template só com body (sem header doc)
+                        if not doc_url:
+                            variables.pop("header_document", None)
+
+                        await _pace_before_post()
+                        ok, http_status, provider_id = await _try_send_template(
+                            client,
+                            number=digits,
+                            template_name=simpress_settings.zap_template_remind,
+                            language=simpress_settings.zap_template_lang,
+                            variables=variables,
+                        )
+                        # Se header_document rejeitado, retry só body+link
+                        if (
+                            not ok
+                            and doc_url
+                            and "header_document" in variables
+                        ):
+                            variables.pop("header_document", None)
+                            await _pace_after_post()
+                            await _pace_before_post()
+                            ok, http_status, provider_id = await _try_send_template(
+                                client,
+                                number=digits,
+                                template_name=simpress_settings.zap_template_remind,
+                                language=simpress_settings.zap_template_lang,
+                                variables=variables,
+                            )
+
+                        audit_service.append_audit(
+                            db,
+                            channel="whatsapp",
+                            part="template",
+                            stage=due_stage,
+                            outcome="ok" if ok else "fail",
+                            contact_id=contact.id,
+                            contact_name=contact.name,
+                            contact_phone=digits,
+                            http_status=http_status,
+                            provider_message_id=provider_id,
+                            variant_id=simpress_settings.zap_template_remind
+                            if ok
+                            else None,
+                        )
+                        await _pace_after_post()
+                        if ok:
+                            for part in ("text", "document"):
+                                if not send_claims.has_claim(
+                                    db,
+                                    invoice_id=invoice.id,
+                                    stage=due_stage,
+                                    contact_id=contact.id,
+                                    part=part,
+                                ):
+                                    send_claims.record_success(
+                                        db,
+                                        invoice_id=invoice.id,
+                                        stage=due_stage,
+                                        contact_id=contact.id,
+                                        part=part,
+                                        provider_message_id=provider_id,
+                                    )
+                            summary.sent_count += 1
                         continue
 
                     for part in ("text", "document"):
@@ -312,12 +492,11 @@ async def run_remind_batch(
                             continue
 
                         # document part
-                        doc_url: str | None = None
-                        doc_err: str | None = None
+                        doc_url = None
                         try:
                             doc_url = document_store.public_url(invoice)
-                        except ValueError as exc:
-                            doc_err = _sanitize_error(str(exc))
+                        except ValueError:
+                            doc_url = None
 
                         if doc_url is None:
                             audit_service.append_audit(

@@ -50,10 +50,21 @@ class ZapResponderClient:
         r = await self._client.get(f"/api/whatsapp/{self._session_id}")
         if r.status_code >= 400:
             return False
-        sess = (r.json() or {}).get("sessao") or {}
-        if not isinstance(sess, dict):
+        data = r.json() or {}
+        sess = data.get("sessao") or {}
+        if isinstance(sess, dict) and (
+            sess.get("status") == "CONECTADO" or bool(sess.get("isConected"))
+        ):
+            return True
+        # WhatsApp Oficial (Meta): GET sessão QR devolve sessao=false; canal vivo
+        # se a lista de templates responder 200 com array (mesmo vazio).
+        # ponytail: teto = health via templates; se Meta mudar o endpoint, cair
+        # no gate D-14 até alinhar com um probe oficial dedicado.
+        tr = await self._client.get(f"/api/whatsapp/templates/{self._session_id}")
+        if tr.status_code >= 400:
             return False
-        return sess.get("status") == "CONECTADO" or bool(sess.get("isConected"))
+        tdata = tr.json() if tr.content else {}
+        return isinstance(tdata, dict) and isinstance(tdata.get("templates"), list)
 
     async def send_text(
         self,
@@ -90,6 +101,46 @@ class ZapResponderClient:
             }
         )
 
+    async def send_template(
+        self,
+        *,
+        number: str,
+        template_name: str,
+        language: str = "pt_BR",
+        variables: dict[str, Any] | None = None,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        """WhatsApp Oficial (Meta): type=template — freeform text/doc não entrega."""
+        payload: dict[str, Any] = {
+            "type": "template",
+            "number": number,
+            "template_name": template_name,
+            "language": language,
+            "showInChat": True,
+            **extra,
+        }
+        if variables:
+            payload["variables"] = variables
+        return await self._send(payload)
+
+    async def detect_channel(self) -> str:
+        """Retorna ``qr``, ``oficial`` ou ``none``."""
+        r = await self._client.get(f"/api/whatsapp/{self._session_id}")
+        if r.status_code < 400:
+            data = r.json() or {}
+            sess = data.get("sessao") or {}
+            if isinstance(sess, dict) and (
+                sess.get("status") == "CONECTADO" or bool(sess.get("isConected"))
+            ):
+                return "qr"
+        tr = await self._client.get(f"/api/whatsapp/templates/{self._session_id}")
+        if tr.status_code >= 400:
+            return "none"
+        tdata = tr.json() if tr.content else {}
+        if isinstance(tdata, dict) and isinstance(tdata.get("templates"), list):
+            return "oficial"
+        return "none"
+
     async def _send(self, payload: dict[str, Any]) -> dict[str, Any]:
         r = await self._client.post(
             f"/api/whatsapp/message/{self._session_id}",
@@ -105,12 +156,14 @@ class ZapResponderClient:
                 pass
         if r.status_code >= 400 or data.get("error") is True:
             raise ZapSendError(f"zap send failed: HTTP {r.status_code}")
-        provider_id = None
-        nested = data.get("response")
-        if isinstance(nested, dict):
-            inner = nested.get("response")
-            if isinstance(inner, dict):
-                provider_id = inner.get("id")
+        # Oficial devolve wamid em data.id; sessões QR antigas aninham em response.response.id
+        provider_id = data.get("id")
+        if not provider_id:
+            nested = data.get("response")
+            if isinstance(nested, dict):
+                inner = nested.get("response")
+                if isinstance(inner, dict):
+                    provider_id = inner.get("id")
         return {
             "error": False,
             "status": r.status_code,

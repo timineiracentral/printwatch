@@ -145,17 +145,25 @@ class FakeZap:
         connected: bool = True,
         fail_text: bool = False,
         fail_document: bool = False,
+        fail_template: bool = False,
+        channel: str = "qr",
     ) -> None:
         self._connected = connected
         self._fail_text = fail_text
         self._fail_document = fail_document
+        self._fail_template = fail_template
+        self._channel = channel
         self.is_connected_calls = 0
         self.text_calls: list[dict[str, Any]] = []
         self.document_calls: list[dict[str, Any]] = []
+        self.template_calls: list[dict[str, Any]] = []
 
     async def is_connected(self) -> bool:
         self.is_connected_calls += 1
         return self._connected
+
+    async def detect_channel(self) -> str:
+        return self._channel
 
     async def send_text(
         self,
@@ -183,6 +191,28 @@ class FakeZap:
         if self._fail_document:
             return {"error": True, "status": 400}
         return {"error": False, "status": 200, "id": "fake-zap-document"}
+
+    async def send_template(
+        self,
+        *,
+        number: str,
+        template_name: str,
+        language: str = "pt_BR",
+        variables: dict[str, Any] | None = None,
+        **extra: Any,
+    ) -> dict[str, Any]:
+        self.template_calls.append(
+            {
+                "number": number,
+                "template_name": template_name,
+                "language": language,
+                "variables": variables or {},
+                **extra,
+            }
+        )
+        if self._fail_template:
+            return {"error": True, "status": 400}
+        return {"error": False, "status": 200, "id": "fake-zap-template"}
 
 
 @pytest.fixture
@@ -345,7 +375,11 @@ def remind_pipeline_seed(
     simpress_docs_path: Path,
 ) -> None:
     mod = getattr(request.module, "__name__", "")
-    if mod in ("tests.test_simpress_send_pipeline", "tests.test_simpress_pacing"):
+    if mod in (
+        "tests.test_simpress_send_pipeline",
+        "tests.test_simpress_pacing",
+        "tests.test_simpress_send_oficial",
+    ):
         _seed_remind_pipeline(simpress_session, simpress_docs_path)
 
 

@@ -20,6 +20,17 @@ class SimpressSettings:
     zap_base_url: str = os.environ.get(
         "ZAP_BASE_URL", "https://api.zapresponder.com.br"
     )
+    # auto|oficial|qr — auto: templates listáveis ⇒ oficial; senão QR CONECTADO
+    zap_whatsapp_mode: str = (
+        os.environ.get("ZAP_WHATSAPP_MODE", "auto").strip().lower() or "auto"
+    )
+    # Nome do template Meta APPROVED para lembrete (obrigatório no modo oficial)
+    zap_template_remind: str = os.environ.get("ZAP_TEMPLATE_REMIND", "").strip()
+    zap_template_lang: str = (
+        os.environ.get("ZAP_TEMPLATE_LANG", "pt_BR").strip() or "pt_BR"
+    )
+    # Destinatário único de smoke/dev (DDI+DDD+número); não usado pelo cron
+    zap_phone_test: str = os.environ.get("ZAP_PHONE_TEST", "").strip()
     # ISO-02: webhook auth secret — env only, never on Invoice/schemas/UI
     webhook_secret: str = os.environ.get("SIMPRESS_WEBHOOK_SECRET", "")
 

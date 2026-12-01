@@ -125,6 +125,8 @@ def upsert_open_invoice(db: Session, cnpj_id: int, cnpj_digits: str, row: dict[s
         inv.reference = (
             str(row["referencia"]).strip() if row.get("referencia") else None
         )
+        if inv.launch_date is None:  # CR-01: fatura legada entra na cadência
+            inv.launch_date = _sp_today()
         inv.updated_at = now
     db.commit()
     db.refresh(inv)

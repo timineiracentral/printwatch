@@ -1,3 +1,4 @@
+import { ImportCsvButton } from '../../components/settings/ImportCsvButton'
 import { fleetStatusBadgeVariant, fleetStatusLabel } from '../../lib/fleetStatus'
 import { Printer } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -197,9 +198,12 @@ export function PrintersPage() {
       <PageHeader
         title="Impressoras"
         actions={
-          <Button variant="primary" onClick={() => openCreate()}>
-            Nova impressora
-          </Button>
+          <>
+            <ImportCsvButton entity="printers" />
+            <Button variant="primary" onClick={() => openCreate()}>
+              Nova impressora
+            </Button>
+          </>
         }
       />
 

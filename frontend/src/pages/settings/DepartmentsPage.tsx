@@ -1,3 +1,4 @@
+import { ImportCsvButton } from '../../components/settings/ImportCsvButton'
 import { Building2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -98,9 +99,12 @@ export function DepartmentsPage() {
       <PageHeader
         title="Departamentos"
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            Novo departamento
-          </Button>
+          <>
+            <ImportCsvButton entity="departments" />
+            <Button variant="primary" onClick={openCreate}>
+              Novo departamento
+            </Button>
+          </>
         }
       />
       {successMsg ? (

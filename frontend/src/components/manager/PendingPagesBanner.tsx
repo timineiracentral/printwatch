@@ -19,7 +19,7 @@ export function PendingPagesBanner({
         {pendingPct.toFixed(1)}% das páginas ({pendingCount}) estão sem classificação
         de cor no período.{' '}
         <Link to="/" className="font-medium text-[var(--accent)] underline">
-          Revisar na auditoria de jobs
+          Revisar no histórico de impressão
         </Link>
       </Alert>
   )

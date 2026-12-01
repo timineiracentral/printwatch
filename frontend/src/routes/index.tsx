@@ -8,10 +8,8 @@ import { AuditPage } from '../pages/simpress/AuditPage'
 import { FaturasPage } from '../pages/simpress/FaturasPage'
 import { SimpressLayout } from '../pages/simpress/SimpressLayout'
 import { SyncPage } from '../pages/simpress/SyncPage'
-import { CostCentersPage } from '../pages/settings/CostCentersPage'
 import { CostRatesPage } from '../pages/settings/CostRatesPage'
-import { DepartmentsPage } from '../pages/settings/DepartmentsPage'
-import { ImportPage } from '../pages/settings/ImportPage'
+import { OrganizationPage } from '../pages/settings/OrganizationPage'
 import { PrintersPage } from '../pages/settings/PrintersPage'
 import { SettingsLayout } from '../pages/settings/SettingsLayout'
 import { TiExportPage } from '../pages/settings/TiExportPage'
@@ -36,11 +34,18 @@ export function AppRoutes() {
         <Route path="/settings" element={<SettingsLayout />}>
           <Route index element={<Navigate to="printers" replace />} />
           <Route path="printers" element={<PrintersPage />} />
-          <Route path="departments" element={<DepartmentsPage />} />
-          <Route path="cost-centers" element={<CostCentersPage />} />
+          <Route path="organization" element={<OrganizationPage />} />
+          <Route
+            path="departments"
+            element={<Navigate to="/settings/organization?tab=departments" replace />}
+          />
+          <Route
+            path="cost-centers"
+            element={<Navigate to="/settings/organization?tab=cost-centers" replace />}
+          />
           <Route path="cost-rates" element={<CostRatesPage />} />
           <Route path="users" element={<UsersPage />} />
-          <Route path="import" element={<ImportPage />} />
+          <Route path="import" element={<Navigate to="/settings/printers" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>

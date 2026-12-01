@@ -1,3 +1,4 @@
+import { ImportCsvButton } from '../../components/settings/ImportCsvButton'
 import { Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -121,9 +122,12 @@ export function UsersPage() {
       <PageHeader
         title="Usuários"
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            Novo usuário
-          </Button>
+          <>
+            <ImportCsvButton entity="users" />
+            <Button variant="primary" onClick={openCreate}>
+              Novo usuário
+            </Button>
+          </>
         }
       />
       {successMsg ? (

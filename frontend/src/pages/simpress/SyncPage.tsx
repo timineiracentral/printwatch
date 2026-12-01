@@ -52,7 +52,7 @@ export function SyncPage() {
   return (
     <>
       <PageHeader
-        title="Sync"
+        title="Sincronização"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {inProgress ? (

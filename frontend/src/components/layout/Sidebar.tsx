@@ -3,18 +3,14 @@ import {
   BarChart3,
   Briefcase,
   Building2,
-  Coins,
   Contact,
   FileText,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Printer,
   RefreshCw,
   ScrollText,
-  Upload,
-  Users,
-  Wallet,
+  Settings,
   X,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -122,11 +118,11 @@ export function Sidebar({ mobileOpen, onMobileToggle }: SidebarProps) {
         <nav aria-label="Principal" className="flex flex-col gap-1">
           <NavLink to="/" end className={linkClass}>
             <Briefcase className="size-4" aria-hidden />
-            <span className={label}>Jobs</span>
+            <span className={label}>Histórico</span>
           </NavLink>
           <NavLink to="/manager" className={linkClass}>
             <BarChart3 className="size-4" aria-hidden />
-            <span className={label}>Gerencial</span>
+            <span className={label}>Painel gerencial</span>
           </NavLink>
           <NavLink to="/fleet" className={linkClass}>
             <Activity className="size-4" aria-hidden />
@@ -148,7 +144,7 @@ export function Sidebar({ mobileOpen, onMobileToggle }: SidebarProps) {
               </NavLink>
               <NavLink to="/simpress/sync" className={linkClass}>
                 <RefreshCw className="size-4" aria-hidden />
-                <span className={label}>Sync</span>
+                <span className={label}>Sincronização</span>
               </NavLink>
               <NavLink to="/simpress/faturas" className={linkClass}>
                 <FileText className="size-4" aria-hidden />
@@ -156,37 +152,17 @@ export function Sidebar({ mobileOpen, onMobileToggle }: SidebarProps) {
               </NavLink>
               <NavLink to="/simpress/audit" className={linkClass}>
                 <ScrollText className="size-4" aria-hidden />
-                <span className={label}>Audit</span>
+                <span className={label}>Envios</span>
               </NavLink>
             </>
           ) : null}
 
           <p className={sectionClass}>
-            <span className={label}>Configurações</span>
+            <span className={label}>Sistema</span>
           </p>
-          <NavLink to="/settings/printers" className={linkClass}>
-            <Printer className="size-4" aria-hidden />
-            <span className={label}>Impressoras</span>
-          </NavLink>
-          <NavLink to="/settings/departments" className={linkClass}>
-            <Building2 className="size-4" aria-hidden />
-            <span className={label}>Departamentos</span>
-          </NavLink>
-          <NavLink to="/settings/cost-centers" className={linkClass}>
-            <Wallet className="size-4" aria-hidden />
-            <span className={label}>Centros de custo</span>
-          </NavLink>
-          <NavLink to="/settings/cost-rates" className={linkClass}>
-            <Coins className="size-4" aria-hidden />
-            <span className={label}>Tarifas</span>
-          </NavLink>
-          <NavLink to="/settings/users" className={linkClass}>
-            <Users className="size-4" aria-hidden />
-            <span className={label}>Usuários</span>
-          </NavLink>
-          <NavLink to="/settings/import" className={linkClass}>
-            <Upload className="size-4" aria-hidden />
-            <span className={label}>Importar CSV</span>
+          <NavLink to="/settings" className={linkClass}>
+            <Settings className="size-4" aria-hidden />
+            <span className={label}>Configurações</span>
           </NavLink>
         </nav>
       </aside>

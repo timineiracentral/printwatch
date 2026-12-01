@@ -1,3 +1,4 @@
+import { ImportCsvButton } from '../../components/settings/ImportCsvButton'
 import { Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -79,9 +80,12 @@ export function CostCentersPage() {
       <PageHeader
         title="Centros de custo"
         actions={
-          <Button variant="primary" onClick={openCreate}>
-            Novo centro de custo
-          </Button>
+          <>
+            <ImportCsvButton entity="cost-centers" />
+            <Button variant="primary" onClick={openCreate}>
+              Novo centro de custo
+            </Button>
+          </>
         }
       />
       {successMsg ? (

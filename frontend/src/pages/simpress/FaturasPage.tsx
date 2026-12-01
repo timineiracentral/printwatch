@@ -55,8 +55,8 @@ export function FaturasPage() {
                     <EmptyState
                       icon={<FileText className="mx-auto size-10" />}
                       heading="Nenhuma fatura em aberto"
-                      body="Quando o sync encontrar faturas vencidas ou a vencer, elas aparecerão aqui."
-                      actionLabel="Ir para Sync"
+                      body="Quando a sincronização encontrar faturas vencidas ou a vencer, elas aparecerão aqui."
+                      actionLabel="Ir para Sincronização"
                       onAction={() => navigate('/simpress/sync')}
                     />
                   </Td>

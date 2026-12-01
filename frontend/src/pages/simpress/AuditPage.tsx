@@ -66,13 +66,13 @@ export function AuditPage() {
 
   return (
     <>
-      <PageHeader title="Audit" />
+      <PageHeader title="Envios" />
       <p className="mb-4 text-xs text-[var(--text-secondary)]">
         Tentativas de envio WhatsApp (resumo). Mais recentes primeiro.
       </p>
 
       {isError ? (
-        <ErrorBanner message="Erro ao carregar audit." onRetry={() => void refetch()} />
+        <ErrorBanner message="Erro ao carregar envios." onRetry={() => void refetch()} />
       ) : (
         <Table>
             <Thead>
@@ -111,7 +111,7 @@ export function AuditPage() {
                       icon={<ScrollText className="mx-auto size-10" />}
                       heading="Nenhum envio registrado"
                       body="Quando o pipeline de lembretes enviar mensagens, os registros aparecerão aqui."
-                      actionLabel="Ir para Sync"
+                      actionLabel="Ir para Sincronização"
                       onAction={() => navigate('/simpress/sync')}
                     />
                   </Td>

@@ -96,3 +96,20 @@ def test_d05_cancelled_returns_none() -> None:
     next_due_stage = _cadence_service().next_due_stage
     invoice = _invoice(status="Cancelado")
     assert next_due_stage(invoice, today=date(2026, 8, 1)) is None
+
+
+def test_phase19_soft_pending_returns_none() -> None:
+    """D-01/D-14: Pago no WhatsApp para o drip mesmo com o relógio +5 vencido."""
+    next_due_stage = _cadence_service().next_due_stage
+    invoice = _invoice(launch_date=date(2026, 8, 1), reminder_stage="new")
+    invoice.user_paid_pending_recheck = True
+    invoice.recheck_after = date(2026, 8, 13)
+    assert next_due_stage(invoice, today=date(2026, 8, 6)) is None
+
+
+def test_phase19_admin_settled_returns_none() -> None:
+    """D-07: settle do admin para o drip sem depender do status do portal."""
+    next_due_stage = _cadence_service().next_due_stage
+    invoice = _invoice(launch_date=date(2026, 8, 1), reminder_stage="new")
+    invoice.admin_settled = True
+    assert next_due_stage(invoice, today=date(2026, 8, 6)) is None

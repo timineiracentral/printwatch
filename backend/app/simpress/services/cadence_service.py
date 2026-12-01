@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.simpress.services.invoices_service import CLOSED_STATUSES
+from app.simpress.services import paid_service
 
 _SP = ZoneInfo("America/Sao_Paulo")
 
@@ -24,7 +24,9 @@ def next_due_stage(
     if stage_complete is None:
         stage_complete = {}
 
-    if invoice.status in CLOSED_STATUSES:
+    # D-01/D-14: portal fechado, settle do admin e soft-pending param o drip.
+    # O recheck +7d não passa por aqui — vive em button_reconfirm.
+    if paid_service.blocks_cadence_drip(paid_service.signals_for(invoice)):
         return None
 
     launch = invoice.launch_date

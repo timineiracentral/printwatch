@@ -6,10 +6,10 @@ from decimal import Decimal
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.simpress.db.models import Invoice
+from app.simpress.db.models import Invoice, MessageAudit, SendClaim
 from app.simpress.services import document_store
 
 OPEN_STATUSES = frozenset({"Vencido", "A Vencer"})
@@ -169,3 +169,39 @@ def list_open_invoices(db: Session, q: Optional[str] = None) -> list[Invoice]:
             or_(Invoice.cnpj.ilike(term), Invoice.invoice_number.ilike(term))
         )
     return list(db.scalars(stmt))
+
+
+def list_invoices(db: Session, q: Optional[str] = None, scope: str = "open") -> list[Invoice]:
+    if scope == "open":
+        return list_open_invoices(db, q=q)
+    stmt = select(Invoice).order_by(
+        Invoice.due_at.asc().nullslast(), Invoice.invoice_number.asc()
+    ).limit(500)  # ponytail: teto fixo, sem paginação; se a base passar disso, paginar
+    if scope == "closed":
+        stmt = stmt.where(
+            or_(Invoice.status.in_(tuple(CLOSED_STATUSES)), Invoice.admin_settled.is_(True))
+        )
+    if q:
+        term = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Invoice.cnpj.ilike(term), Invoice.invoice_number.ilike(term)))
+    return list(db.scalars(stmt))
+
+
+def ops_summary(db: Session, invoice_ids: list[int]) -> dict[int, dict[str, Any]]:
+    if not invoice_ids:
+        return {}
+    out: dict[int, dict[str, Any]] = {}
+    # ponytail: coluna "bare" com max() devolve o stage da linha mais recente só no SQLite
+    for iid, at, stage in db.execute(
+        select(SendClaim.invoice_id, func.max(SendClaim.created_at), SendClaim.stage)
+        .where(SendClaim.invoice_id.in_(invoice_ids))
+        .group_by(SendClaim.invoice_id)
+    ):
+        out.setdefault(iid, {}).update(last_send_at=at, last_send_stage=stage)
+    for iid, n, at in db.execute(
+        select(MessageAudit.invoice_id, func.count(), func.max(MessageAudit.created_at))
+        .where(MessageAudit.invoice_id.in_(invoice_ids), MessageAudit.outcome == "fail")
+        .group_by(MessageAudit.invoice_id)
+    ):
+        out.setdefault(iid, {}).update(fail_count=n, last_fail_at=at)
+    return out

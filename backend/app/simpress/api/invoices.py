@@ -1,7 +1,7 @@
 """API listagem de faturas abertas + settle/resume admin (SYNC-02, PAID-02)."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from app.simpress.services.invoices_service import OPEN_STATUSES
 router = APIRouter()
 
 
-def _invoice_read(row: Invoice) -> InvoiceRead:
+def _invoice_read(row: Invoice, ops: Optional[dict] = None) -> InvoiceRead:
     return InvoiceRead(
         id=row.id,
         cnpj=row.cnpj,
@@ -29,6 +29,10 @@ def _invoice_read(row: Invoice) -> InvoiceRead:
         admin_settled=bool(row.admin_settled),
         user_paid_pending_recheck=bool(row.user_paid_pending_recheck),
         recheck_after=row.recheck_after,
+        reminder_stage=row.reminder_stage,
+        launch_date=row.launch_date,
+        user_paid_at=row.user_paid_at,
+        **(ops or {}),
     )
 
 
@@ -42,10 +46,12 @@ def _get_invoice_or_404(db: Session, invoice_id: int) -> Invoice:
 @router.get("", response_model=list[InvoiceRead])
 def list_invoices(
     q: Optional[str] = Query(None),
+    scope: Literal["open", "closed", "all"] = Query("open"),
     db: Session = Depends(get_simpress_db),
 ) -> list[InvoiceRead]:
-    rows = invoices_service.list_open_invoices(db, q=q)
-    return [_invoice_read(row) for row in rows]
+    rows = invoices_service.list_invoices(db, q=q, scope=scope)
+    ops = invoices_service.ops_summary(db, [r.id for r in rows])
+    return [_invoice_read(row, ops.get(row.id)) for row in rows]
 
 
 @router.post("/{invoice_id}/settle", response_model=InvoiceRead)
@@ -59,7 +65,7 @@ def settle_invoice(
         db, channel="admin", part="override", stage="admin_settle",
         outcome="ok", invoice_id=inv.id,
     )
-    return _invoice_read(inv)
+    return _invoice_read(inv, invoices_service.ops_summary(db, [inv.id]).get(inv.id))
 
 
 @router.post("/{invoice_id}/resume", response_model=InvoiceRead)
@@ -75,4 +81,4 @@ def resume_invoice(
         db, channel="admin", part="override", stage="admin_resume",
         outcome="ok", invoice_id=inv.id,
     )
-    return _invoice_read(inv)
+    return _invoice_read(inv, invoices_service.ops_summary(db, [inv.id]).get(inv.id))

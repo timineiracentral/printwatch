@@ -1,3 +1,4 @@
+import { fleetStatusBadgeVariant, fleetStatusLabel } from '../../lib/fleetStatus'
 import { Printer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PrinterUsersPanel } from '../../components/settings/PrinterUsersPanel'
@@ -67,12 +68,6 @@ function toForm(p: PrinterRead): FormState {
     snmp_community_override:
       override && override !== '***' ? override : '',
   }
-}
-
-function fleetStatusLabel(status: string): string {
-  if (status === 'online') return 'Online'
-  if (status === 'offline') return 'Offline'
-  return 'Desconhecido'
 }
 
 export function PrintersPage() {
@@ -281,11 +276,7 @@ export function PrintersPage() {
                               const fleet = fleetByPrinterId.get(p.id)
                               return fleet ? (
                                 <Badge
-                                  variant={
-                                    fleet.fleet_status === 'offline'
-                                      ? 'warning'
-                                      : 'default'
-                                  }
+                                  variant={fleetStatusBadgeVariant(fleet.fleet_status)}
                                 >
                                   {fleetStatusLabel(fleet.fleet_status)}
                                 </Badge>
@@ -435,7 +426,7 @@ export function PrintersPage() {
             label="Capacidade de cor"
             options={[
               { value: '', label: 'Não configurado (color-capable)' },
-              { value: 'color', label: 'Color-capable' },
+              { value: 'color', label: 'Colorida' },
               { value: 'mono_only', label: 'Somente P&B (mono-only)' },
             ]}
             value={form.color_capability}

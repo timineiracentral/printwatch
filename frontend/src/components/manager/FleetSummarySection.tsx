@@ -1,3 +1,4 @@
+import { fleetStatusBadgeVariant, fleetStatusLabel } from '../../lib/fleetStatus'
 import { Table, Tbody, Td, Th, Thead } from '../ui/Table'
 import { Link } from 'react-router-dom'
 import { Badge } from '../ui/Badge'
@@ -7,18 +8,6 @@ import { Card } from '../ui/Card'
 
 export interface FleetSummarySectionProps {
   fleetSummary: FleetSummaryBlock
-}
-
-function statusBadgeVariant(status: string): 'default' | 'warning' | 'muted' {
-  if (status === 'online') return 'default'
-  if (status === 'offline') return 'warning'
-  return 'muted'
-}
-
-function statusLabel(status: string): string {
-  if (status === 'online') return 'Online'
-  if (status === 'offline') return 'Offline'
-  return 'Desconhecido'
 }
 
 export function FleetSummarySection({ fleetSummary }: FleetSummarySectionProps) {
@@ -54,8 +43,8 @@ export function FleetSummarySection({ fleetSummary }: FleetSummarySectionProps) 
                 <tr key={row.printer_id}>
                   <Td>{row.display_name}</Td>
                   <Td>
-                    <Badge variant={statusBadgeVariant(row.fleet_status)}>
-                      {statusLabel(row.fleet_status)}
+                    <Badge variant={fleetStatusBadgeVariant(row.fleet_status)}>
+                      {fleetStatusLabel(row.fleet_status)}
                     </Badge>
                   </Td>
                   <Td>

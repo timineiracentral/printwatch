@@ -1,3 +1,4 @@
+import { fleetStatusLabel } from '../../lib/fleetStatus'
 import { Link } from 'react-router-dom'
 import { Dialog } from '../ui/Dialog'
 import { TonerBar } from './TonerBar'
@@ -10,12 +11,6 @@ export interface FleetDetailDrawerProps {
   onClose: () => void
 }
 
-function statusLabel(status: string): string {
-  if (status === 'online') return 'Online'
-  if (status === 'offline') return 'Offline'
-  return 'Desconhecido'
-}
-
 export function FleetDetailDrawer({ row, open, onClose }: FleetDetailDrawerProps) {
   if (!row) return null
 
@@ -24,7 +19,7 @@ export function FleetDetailDrawer({ row, open, onClose }: FleetDetailDrawerProps
       <div className="flex flex-col gap-4 text-sm">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
           <dt className="text-[var(--text-tertiary)]">Status</dt>
-          <dd>{statusLabel(row.fleet_status)}</dd>
+          <dd>{fleetStatusLabel(row.fleet_status)}</dd>
           <dt className="text-[var(--text-tertiary)]">Fonte</dt>
           <dd className="uppercase">{row.fleet_source}</dd>
           <dt className="text-[var(--text-tertiary)]">IP</dt>

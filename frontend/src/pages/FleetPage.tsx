@@ -1,3 +1,6 @@
+import { Printer } from 'lucide-react'
+import { EmptyState } from '../components/ui/EmptyState'
+import { fleetStatusBadgeVariant, fleetStatusLabel } from '../lib/fleetStatus'
 import { Card } from '../components/ui/Card'
 import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../components/ui/Table'
 import { useMemo, useState } from 'react'
@@ -11,18 +14,6 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { useFleet } from '../hooks/useFleet'
 import type { FleetPrinterRow } from '../types/api'
 import { formatDateTime } from '../lib/format'
-
-function statusBadgeVariant(status: string): 'default' | 'warning' | 'muted' {
-  if (status === 'online') return 'default'
-  if (status === 'offline') return 'warning'
-  return 'muted'
-}
-
-function statusLabel(status: string): string {
-  if (status === 'online') return 'Online'
-  if (status === 'offline') return 'Offline'
-  return 'Desconhecido'
-}
 
 export function FleetPage() {
   const { data, isLoading, isError, refetch } = useFleet()
@@ -61,7 +52,7 @@ export function FleetPage() {
               ] as const
             ).map(([label, count]) => (
               <Card key={label}>
-                <p className="text-xs text-[var(--text-tertiary)]">{label}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{label}</p>
                 <p className="text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                   {count}
                 </p>
@@ -81,18 +72,38 @@ export function FleetPage() {
             <Tbody>
               {isLoading
                 ? <TableSkeletonRows columns={5} />
+                : sorted.length === 0 && !isError
+                  ? (
+                      <tr>
+                        <Td colSpan={5}>
+                          <EmptyState
+                            icon={<Printer className="mx-auto size-10" />}
+                            heading="Nenhuma impressora na frota"
+                            body="Cadastre impressoras em Configurações para acompanhar status e toner."
+                          />
+                        </Td>
+                      </tr>
+                    )
                 : sorted.map((row) => (
                     <tr
                       key={row.printer_id}
-                      className="cursor-pointer hover:bg-[var(--row-hover)]!"
+                      className="cursor-pointer hover:bg-[var(--row-hover)]! focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                      tabIndex={0}
+                      aria-label={`Ver detalhes de ${row.display_name}`}
                       onClick={() => setSelected(row)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setSelected(row)
+                        }
+                      }}
                     >
                       <Td className="font-medium text-[var(--text-primary)]">
                         {row.display_name}
                       </Td>
                       <Td>
-                        <Badge variant={statusBadgeVariant(row.fleet_status)}>
-                          {statusLabel(row.fleet_status)}
+                        <Badge variant={fleetStatusBadgeVariant(row.fleet_status)}>
+                          {fleetStatusLabel(row.fleet_status)}
                         </Badge>
                       </Td>
                       <Td className="text-[var(--text-secondary)]">

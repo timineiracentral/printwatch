@@ -1,3 +1,4 @@
+import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../ui/Table'
 import { Checkbox } from '../ui/Checkbox'
 import { FileQuestion, Pencil } from 'lucide-react'
 import { useState } from 'react'
@@ -12,24 +13,11 @@ import { ErrorBanner } from '../ui/ErrorBanner'
 import { EmptyState } from '../ui/EmptyState'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
-import { Skeleton } from '../ui/Skeleton'
 import type { JobOut } from '../../types/api'
 import { ColorModeCorrectionModal } from './ColorModeCorrectionModal'
 
 const ERROR_MESSAGE =
   'Não foi possível carregar os dados. Verifique se o servidor está online e tente novamente.'
-
-function TableRowSkeleton({ columns }: { columns: number }) {
-  return (
-    <tr className="border-b border-[var(--border-subtle)]">
-      {Array.from({ length: columns }, (_, i) => (
-        <td key={i} className="px-3 py-2">
-          <Skeleton className="h-4 w-full max-w-[120px]" />
-        </td>
-      ))}
-    </tr>
-  )
-}
 
 function formatEstimatedCost(cost: number | null | undefined): string {
   if (cost == null) return '—'
@@ -118,17 +106,13 @@ export function JobsTable() {
               />
             )
           ) : (
-            <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[800px] border-collapse text-sm">
-                <thead className="sticky top-0 z-[1] bg-[var(--bg-surface)] shadow-[0_1px_0_var(--border-subtle)]">
-                  <tr>
+            <Table bare wrapperClassName="min-h-0 flex-1 overflow-y-auto" className="min-w-[800px]">
+                <Thead className="sticky top-0 z-[1] bg-[var(--bg-surface)] shadow-[0_1px_0_var(--border-subtle)]">
                     {headers.map((label, i) => (
-                      <th
+                      <Th
                         key={label}
-                        scope="col"
+                        align={label === 'Páginas' || label === 'Custo est.' ? 'right' : 'left'}
                         className={[
-                          'px-3 py-2.5 text-left text-xs font-medium text-[var(--text-secondary)]',
-                          label === 'Páginas' || label === 'Custo est.' ? 'text-right' : '',
                           i === 0 ? 'w-[140px]' : '',
                           label === 'Páginas' ? 'w-[72px]' : '',
                         ]
@@ -136,19 +120,16 @@ export function JobsTable() {
                           .join(' ')}
                       >
                         {label}
-                      </th>
+                        </Th>
                     ))}
-                    <th scope="col" className="w-[100px] px-3 py-2.5 text-xs font-medium text-[var(--text-secondary)]">
+                    <Th className="w-[100px]">
                       Ações
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </Th>
+                </Thead>
+                <Tbody>
                   {isLoading
-                    ? Array.from({ length: 8 }, (_, i) => (
-                        <TableRowSkeleton key={i} columns={columnCount + 1} />
-                      ))
-                    : items.map((job, index) => {
+                    ? <TableSkeletonRows rows={8} columns={columnCount + 1} />
+                    : items.map((job) => {
                         const pending = (job.pages_pending_color ?? 0) > 0
                         const hasManual = job.has_manual_correction === true
                         const showCorrection =
@@ -160,20 +141,17 @@ export function JobsTable() {
                         return (
                           <tr
                             key={job.id ?? `${job.job_id}-${job.timestamp}`}
-                            className={[
-                              'min-h-10 border-b border-[var(--border-subtle)] transition-colors duration-150 hover:bg-[var(--row-hover)]',
-                              index % 2 === 1 ? 'bg-[var(--row-stripe)]' : '',
-                            ].join(' ')}
+                            className="transition-colors duration-150 hover:bg-[var(--row-hover)]!"
                           >
-                            <td className="whitespace-nowrap px-3 py-2 text-[var(--text-primary)]">
+                            <Td className="whitespace-nowrap text-[var(--text-primary)]">
                               {formatDateTime(job.timestamp)}
-                            </td>
-                            <td className="max-w-[160px] px-3 py-2">
+                            </Td>
+                            <Td className="max-w-[160px]">
                               <span className="block truncate" title={job.username}>
                                 {job.username}
                               </span>
-                            </td>
-                            <td className="max-w-[180px] px-3 py-2">
+                            </Td>
+                            <Td className="max-w-[180px]">
                               <div className="flex flex-wrap items-center gap-1">
                                 <span className="block truncate" title={job.printer}>
                                   {job.printer}
@@ -197,16 +175,16 @@ export function JobsTable() {
                                   </Badge>
                                 ) : null}
                               </div>
-                            </td>
-                            <td className="max-w-[240px] px-3 py-2">
+                            </Td>
+                            <Td className="max-w-[240px]">
                               <span
                                 className="block truncate"
                                 title={job.job_name ?? undefined}
                               >
                                 {job.job_name ?? '—'}
                               </span>
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                            </Td>
+                            <Td numeric className="whitespace-nowrap">
                               <div className="flex flex-col items-end gap-0.5">
                                 <span>{formatNumberPtBr(job.pages)}</span>
                                 {pending ? (
@@ -232,19 +210,19 @@ export function JobsTable() {
                                   </span>
                                 ) : null}
                               </div>
-                            </td>
+                            </Td>
                             {showCostColumn ? (
-                              <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                              <Td numeric className="whitespace-nowrap">
                                 {formatEstimatedCost(job.estimated_cost)}
-                              </td>
+                              </Td>
                             ) : null}
-                            <td className="px-3 py-2">
+                            <Td>
                               {formatMediaLabel(job.media) || '—'}
-                            </td>
-                            <td className="px-3 py-2 text-[var(--text-secondary)]">
+                            </Td>
+                            <Td className="text-[var(--text-secondary)]">
                               {job.host_origin ?? '—'}
-                            </td>
-                            <td className="px-3 py-2">
+                            </Td>
+                            <Td>
                               {showCorrection ? (
                                 <Button
                                   variant="ghost"
@@ -254,13 +232,12 @@ export function JobsTable() {
                                   Corrigir cor
                                 </Button>
                               ) : null}
-                            </td>
+                            </Td>
                           </tr>
                         )
                       })}
-                </tbody>
-              </table>
-            </div>
+                </Tbody>
+              </Table>
           )}
         </div>
       </div>

@@ -24,9 +24,9 @@ export function TonerBar({ snmpEnabled, toner }: TonerBarProps) {
     { label: 'Preto', pct: toner.black_pct },
   ]
   if (toner.color_pct != null) {
-    bars.push({ label: 'Color', pct: toner.color_pct })
+    bars.push({ label: 'Colorido', pct: toner.color_pct })
   } else if (toner.partial_color) {
-    bars.push({ label: 'Color', pct: null })
+    bars.push({ label: 'Colorido', pct: null })
   }
 
   return (

@@ -3,6 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createMeterReading } from '../../api/manager'
 import type { MeterReadingCreate } from '../../types/api'
 import { Button } from '../ui/Button'
+import { Dialog } from '../ui/Dialog'
+import { ErrorBanner } from '../ui/ErrorBanner'
+import { Input } from '../ui/Input'
 
 export interface MeterReadingDialogProps {
   printerId: number
@@ -10,6 +13,8 @@ export interface MeterReadingDialogProps {
   open: boolean
   onClose: () => void
 }
+
+const FORM_ID = 'meter-reading-form'
 
 export function MeterReadingDialog({
   printerId,
@@ -39,15 +44,11 @@ export function MeterReadingDialog({
     },
   })
 
-  if (!open) {
-    return null
-  }
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const total = Number(counterTotal)
-    if (Number.isNaN(total) || total < 0) {
-      setError('Informe um contador total válido')
+    if (counterTotal.trim() === '' || Number.isNaN(total) || total < 0) {
+      setError('Informe um contador total válido.')
       return
     }
     const payload: MeterReadingCreate = {
@@ -61,66 +62,52 @@ export function MeterReadingDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="meter-dialog-title"
-    >
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-6 shadow-lg"
-      >
-        <h2 id="meter-dialog-title" className="text-lg font-semibold">
-          Leitura de contador — {printerName}
-        </h2>
-        <div className="mt-4 flex flex-col gap-3">
-          <label className="text-sm">
-            Contador total
-            <input
-              type="number"
-              min={0}
-              required
-              className="mt-1 w-full rounded-lg border border-[var(--border)] px-2 py-1.5"
-              value={counterTotal}
-              onChange={(e) => setCounterTotal(e.target.value)}
-            />
-          </label>
-          <label className="text-sm">
-            Mono (opcional)
-            <input
-              type="number"
-              min={0}
-              className="mt-1 w-full rounded-lg border border-[var(--border)] px-2 py-1.5"
-              value={counterMono}
-              onChange={(e) => setCounterMono(e.target.value)}
-            />
-          </label>
-          <label className="text-sm">
-            Color (opcional)
-            <input
-              type="number"
-              min={0}
-              className="mt-1 w-full rounded-lg border border-[var(--border)] px-2 py-1.5"
-              value={counterColor}
-              onChange={(e) => setCounterColor(e.target.value)}
-            />
-          </label>
-        </div>
-        {error ? (
-          <p className="mt-3 text-sm text-[var(--destructive)]" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="mt-6 flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`Leitura de contador — ${printerName}`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={mutation.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={mutation.isPending}>
-            Salvar
+          <Button
+            variant="primary"
+            type="submit"
+            form={FORM_ID}
+            disabled={mutation.isPending}
+            aria-busy={mutation.isPending}
+          >
+            {mutation.isPending ? 'Salvando…' : 'Salvar'}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit} className="flex flex-col gap-3">
+        {error ? <ErrorBanner message={error} /> : null}
+        <Input
+          label="Contador total"
+          type="number"
+          min={0}
+          required
+          value={counterTotal}
+          onChange={(e) => setCounterTotal(e.target.value)}
+        />
+        <Input
+          label="Mono (opcional)"
+          type="number"
+          min={0}
+          value={counterMono}
+          onChange={(e) => setCounterMono(e.target.value)}
+        />
+        <Input
+          label="Colorido (opcional)"
+          type="number"
+          min={0}
+          value={counterColor}
+          onChange={(e) => setCounterColor(e.target.value)}
+        />
       </form>
-    </div>
+    </Dialog>
   )
 }

@@ -83,7 +83,7 @@ export function CostRatesPage() {
               <dd className="font-medium tabular-nums">{formatRateDisplay(current.data.rate_mono)}</dd>
             </div>
             <div>
-              <dt className="text-[var(--text-secondary)]">Color</dt>
+              <dt className="text-[var(--text-secondary)]">Colorido</dt>
               <dd className="font-medium tabular-nums">{formatRateDisplay(current.data.rate_color)}</dd>
             </div>
             <div className="sm:col-span-2">
@@ -106,7 +106,7 @@ export function CostRatesPage() {
             onChange={(e) => setRateMono(e.target.value)}
           />
           <Input
-            label="Tarifa color (R$)"
+            label="Tarifa colorido (R$)"
             required
             inputMode="decimal"
             value={rateColor}
@@ -131,7 +131,7 @@ export function CostRatesPage() {
         ) : (
           <Table>
               <Thead>
-                  {['Vigência desde', 'Mono', 'Color', 'Cadastro'].map((h) => (
+                  {['Vigência desde', 'Mono', 'Colorido', 'Cadastro'].map((h) => (
                     <Th key={h}>
                       {h}
                     </Th>

@@ -1,14 +1,17 @@
 import type { ManagerDatePreset } from '../../hooks/useUrlManagerFilters'
 import type { ManagerFilters } from '../../types/api'
-import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { Input } from '../ui/Input'
+import { SegmentedControl } from '../ui/SegmentedControl'
 
-const PRESETS: { id: ManagerDatePreset; label: string }[] = [
-  { id: 'today', label: 'Hoje' },
-  { id: 'last7', label: '7 dias' },
-  { id: 'last30', label: '30 dias' },
-  { id: 'last90', label: '90 dias' },
-  { id: 'month', label: 'Mês atual' },
+type QuickPreset = Exclude<ManagerDatePreset, 'custom'>
+
+const PRESETS: { value: QuickPreset; label: string }[] = [
+  { value: 'today', label: 'Hoje' },
+  { value: 'last7', label: '7 dias' },
+  { value: 'last30', label: '30 dias' },
+  { value: 'last90', label: '90 dias' },
+  { value: 'month', label: 'Mês atual' },
 ]
 
 export interface ManagerFilterBarProps {
@@ -22,43 +25,31 @@ export function ManagerFilterBar({
   onPreset,
   onCustomDates,
 }: ManagerFilterBarProps) {
+  const active = PRESETS.some((p) => p.value === filters.preset)
+    ? (filters.preset as QuickPreset)
+    : null
+
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        {PRESETS.map((p) => (
-          <Button
-            key={p.id}
-            type="button"
-            variant={filters.preset === p.id ? 'primary' : 'secondary'}
-            onClick={() => onPreset(p.id)}
-          >
-            {p.label}
-          </Button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs text-[var(--text-secondary)]">
-          De
-          <input
-            type="date"
-            className="rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm"
-            value={filters.date_from}
-            onChange={(e) =>
-              onCustomDates(e.target.value, filters.date_to)
-            }
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-[var(--text-secondary)]">
-          Até
-          <input
-            type="date"
-            className="rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm"
-            value={filters.date_to}
-            onChange={(e) =>
-              onCustomDates(filters.date_from, e.target.value)
-            }
-          />
-        </label>
+    <Card as="section" className="flex flex-col gap-4" aria-label="Filtros">
+      <SegmentedControl
+        aria-label="Período rápido"
+        options={PRESETS}
+        value={active}
+        onChange={onPreset}
+      />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <Input
+          label="De"
+          type="date"
+          value={filters.date_from}
+          onChange={(e) => onCustomDates(e.target.value, filters.date_to)}
+        />
+        <Input
+          label="Até"
+          type="date"
+          value={filters.date_to}
+          onChange={(e) => onCustomDates(filters.date_from, e.target.value)}
+        />
       </div>
     </Card>
   )

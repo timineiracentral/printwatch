@@ -339,8 +339,8 @@ def test_mark_closed_paid_atualiza_datas_e_purga(
         portal_row(
             numero_nota="NF-CLOSE-DATES",
             status="Pago",
-            data_emissao="2026-08-01T00:00:00",
-            data_vencimento="2026-09-01T00:00:00",
+            data_emissao="01/08/2026",
+            data_vencimento="01/09/2026",
         ),
         "Pago",
     )
@@ -404,8 +404,8 @@ def test_sync_paid_atualiza_datas_e_limpa_soft_pending(
         portal_row(
             numero_nota="NF-SYNC-CLOSE",
             status="Pago",
-            data_emissao="2026-08-02T00:00:00",
-            data_vencimento="2026-09-20T00:00:00",
+            data_emissao="02/08/2026",
+            data_vencimento="20/09/2026",
         )
     ]
     _run_sync(simpress_session, fake_portal)
@@ -444,3 +444,55 @@ def test_single_flight_segundo_caller_recebe_sync_in_progress(
     asyncio.run(_go())
     assert fake_portal.contracts_called == 1
     assert sync_service.is_sync_running() is False
+
+
+def test_parse_dt_aceita_formato_br_do_portal() -> None:
+    """Portal devolve dd/MM/yyyy — ISO continua aceito (SYNC-02)."""
+    invoices = _invoices_service()
+
+    assert invoices._parse_dt("15/12/2026") == datetime(2026, 12, 15)
+    assert invoices._parse_dt("08/06/2026") == datetime(2026, 6, 8)
+    assert invoices._parse_dt("15/12/2026 10:30:00") == datetime(2026, 12, 15, 10, 30)
+    assert invoices._parse_dt("2026-07-01T00:00:00") == datetime(2026, 7, 1)
+    assert invoices._parse_dt("") is None
+    assert invoices._parse_dt(None) is None
+    assert invoices._parse_dt("não é data") is None
+
+
+def test_sync_grava_vencimento_vindo_do_portal(
+    simpress_session: Any, fake_portal: FakePortal
+) -> None:
+    _seed_cnpj(simpress_session)
+    fake_portal.rows_by_cnpj[_VALID_CNPJ] = [
+        portal_row(
+            numero_nota="NF-DATAS",
+            data_emissao="19/11/2026",
+            data_vencimento="15/12/2026",
+        )
+    ]
+    _run_sync(simpress_session, fake_portal)
+
+    stored = _invoice_by_nota(simpress_session, "NF-DATAS")
+    assert stored is not None
+    assert stored.issued_at == datetime(2026, 11, 19)
+    assert stored.due_at == datetime(2026, 12, 15)
+
+
+def test_run_sem_cnpj_ativo_sinaliza_no_active_cnpjs(
+    simpress_session: Any, fake_portal: FakePortal
+) -> None:
+    """Run no-op não pode se apresentar como sucesso mudo (SYNC-04)."""
+    summary = _run_sync(simpress_session, fake_portal)
+
+    assert summary.no_active_cnpjs is True
+    assert summary.invoices_upserted == 0
+
+
+def test_run_com_cnpj_ativo_nao_sinaliza_no_active_cnpjs(
+    simpress_session: Any, fake_portal: FakePortal
+) -> None:
+    _seed_cnpj(simpress_session)
+    fake_portal.rows_by_cnpj[_VALID_CNPJ] = [portal_row()]
+    summary = _run_sync(simpress_session, fake_portal)
+
+    assert summary.no_active_cnpjs is False

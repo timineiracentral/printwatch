@@ -9,6 +9,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { useSimpressCnpjs } from '../../hooks/useSimpressCnpjs'
 import { useSimpressInvoices } from '../../hooks/useSimpressInvoices'
 import { formatBrl } from '../../lib/format'
 
@@ -24,8 +25,12 @@ export function FaturasPage() {
   const { data, isLoading, isError, refetch } = useSimpressInvoices(
     debouncedSearch.trim() || undefined,
   )
+  const { list: cnpjList } = useSimpressCnpjs()
 
   const items = data ?? []
+  // Sem CNPJ cadastrado a sync nunca traz faturas — o próximo passo é o cadastro,
+  // não disparar a sincronização de novo.
+  const noActiveCnpjs = cnpjList.isSuccess && (cnpjList.data?.length ?? 0) === 0
 
   return (
     <>
@@ -52,13 +57,23 @@ export function FaturasPage() {
               ) : items.length === 0 ? (
                 <tr>
                   <Td colSpan={6}>
-                    <EmptyState
-                      icon={<FileText className="mx-auto size-10" />}
-                      heading="Nenhuma fatura em aberto"
-                      body="Quando a sincronização encontrar faturas vencidas ou a vencer, elas aparecerão aqui."
-                      actionLabel="Ir para Sincronização"
-                      onAction={() => navigate('/simpress/sync')}
-                    />
+                    {noActiveCnpjs ? (
+                      <EmptyState
+                        icon={<FileText className="mx-auto size-10" />}
+                        heading="Nenhum CNPJ cadastrado"
+                        body="A sincronização só busca faturas dos CNPJs cadastrados. Cadastre o primeiro para que as faturas da Simpress apareçam aqui."
+                        actionLabel="Cadastrar CNPJ"
+                        onAction={() => navigate('/simpress/cnpjs')}
+                      />
+                    ) : (
+                      <EmptyState
+                        icon={<FileText className="mx-auto size-10" />}
+                        heading="Nenhuma fatura em aberto"
+                        body="Quando a sincronização encontrar faturas vencidas ou a vencer, elas aparecerão aqui."
+                        actionLabel="Ir para Sincronização"
+                        onAction={() => navigate('/simpress/sync')}
+                      />
+                    )}
                   </Td>
                 </tr>
               ) : (

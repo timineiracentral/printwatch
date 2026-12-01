@@ -130,6 +130,10 @@ class SyncRun(SimpressBase):
     zips_downloaded: Mapped[int] = mapped_column(nullable=False, default=0)
     cnpj_warnings_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     errors_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # run abortado antes de abrir o portal por não haver CNPJ ativo cadastrado
+    no_active_cnpjs: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
 
 
 class SendClaim(SimpressBase):

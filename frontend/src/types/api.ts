@@ -431,6 +431,7 @@ export interface SyncSummaryRead {
   zips_downloaded: number
   cnpj_warnings: string[]
   errors: string[]
+  no_active_cnpjs: boolean
 }
 
 export interface CnpjCreate {

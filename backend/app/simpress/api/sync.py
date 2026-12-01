@@ -36,6 +36,7 @@ def _to_summary(run) -> SyncSummaryRead:
         zips_downloaded=run.zips_downloaded or 0,
         cnpj_warnings=_parse_json_list(run.cnpj_warnings_json),
         errors=_parse_json_list(run.errors_json),
+        no_active_cnpjs=bool(getattr(run, "no_active_cnpjs", False)),
     )
 
 

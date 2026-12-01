@@ -21,3 +21,5 @@ class SyncSummaryRead(BaseModel):
     zips_downloaded: int = 0
     cnpj_warnings: list[str] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
+    # true quando o run terminou sem abrir o portal por falta de CNPJ ativo
+    no_active_cnpjs: bool = False

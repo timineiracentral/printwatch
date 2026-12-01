@@ -106,12 +106,16 @@ async def run_sync(
             invoices_upserted = 0
             zips_downloaded = 0
             ok = True
+            no_active_cnpjs = False
             portal: Any | None = None
 
             try:
                 active_cnpjs = cnpjs_service.list_cnpjs(db, include_inactive=False)
                 if not active_cnpjs:
                     # ponytail: sem CNPJs cadastrados não abre portal — evita listagem “contrato inteiro”
+                    # SYNC-04: run sem CNPJ ativo é no-op; sinaliza para a UI
+                    # não exibir “concluída com sucesso” sobre nada tentado.
+                    no_active_cnpjs = True
                     run.contracts_count = 0
                     run.contract_codes_json = _dump_list([])
                 else:
@@ -207,6 +211,7 @@ async def run_sync(
 
                 run.finished_at = _utc_now()
                 run.ok = ok and not errors
+                run.no_active_cnpjs = no_active_cnpjs
                 run.invoices_upserted = invoices_upserted
                 run.zips_downloaded = zips_downloaded
                 run.cnpj_warnings_json = _dump_list(sorted(set(warnings)))

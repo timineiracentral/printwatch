@@ -16,6 +16,8 @@ OPEN_STATUSES = frozenset({"Vencido", "A Vencer"})
 CLOSED_STATUSES = frozenset({"Pago", "Cancelado"})
 _STATUS_BY_CODE = {1: "Vencido", 2: "A Vencer", 3: "Pago", 4: "Cancelado"}
 _TZ = ZoneInfo("America/Sao_Paulo")
+# Formatos pt-BR do portal — tentados antes do ISO (dd/MM/yyyy não é ISO)
+_BR_DATE_FORMATS = ("%d/%m/%Y", "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M")
 
 
 def _utc_now() -> datetime:
@@ -31,13 +33,26 @@ def _sp_today() -> date:
 
 
 def _parse_dt(value: Any) -> datetime | None:
+    """Aceita ISO-8601 e o formato pt-BR dd/MM/yyyy devolvido pelo portal.
+
+    O portal Simpress devolve ``dataEmissao``/``dataVencimento`` como
+    ``"15/12/2026"`` — ``fromisoformat`` falha nesse formato e antes isso
+    zerava silenciosamente ``issued_at``/``due_at``.
+    """
     if value is None or value == "":
         return None
     if isinstance(value, datetime):
         return value.replace(tzinfo=None) if value.tzinfo else value
-    text = str(value).replace("Z", "+00:00")
+    text = str(value).strip()
+    if not text:
+        return None
+    for fmt in _BR_DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt)
+        except ValueError:
+            continue
     try:
-        dt = datetime.fromisoformat(text)
+        dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
         return dt.replace(tzinfo=None) if dt.tzinfo else dt
     except ValueError:
         return None

@@ -51,10 +51,13 @@ def portal_row(
     contract: str = "CTR001",
     valor: float = 150.0,
     referencia: str = "07/2026",
-    data_emissao: str = "2026-07-01T00:00:00",
-    data_vencimento: str = "2026-08-15T00:00:00",
+    data_emissao: str = "01/07/2026",
+    data_vencimento: str = "15/08/2026",
 ) -> dict[str, Any]:
-    """Shape validado no spike 001 — sem credenciais reais."""
+    """Shape validado no spike 001 — sem credenciais reais.
+
+    Datas em dd/MM/yyyy, como o portal devolve (ver out/pw_faturas_dados.json).
+    """
     return {
         "cnpj": cnpj,
         "numeroNota": numero_nota,

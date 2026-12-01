@@ -2,12 +2,14 @@ import { Alert } from '../../components/ui/Alert'
 import { Card } from '../../components/ui/Card'
 import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { Skeleton } from '../../components/ui/Skeleton'
+import { useSimpressCnpjs } from '../../hooks/useSimpressCnpjs'
 import { useSimpressSync } from '../../hooks/useSimpressSync'
 import { formatDateTime } from '../../lib/format'
 
@@ -22,7 +24,9 @@ function isNeverRunError(error: unknown): boolean {
 }
 
 export function SyncPage() {
+  const navigate = useNavigate()
   const { status, last, trigger } = useSimpressSync()
+  const { list: cnpjList } = useSimpressCnpjs()
   const [flash, setFlash] = useState<string | null>(null)
   const [triggerError, setTriggerError] = useState<string | null>(null)
 
@@ -30,6 +34,12 @@ export function SyncPage() {
   const summary = last.data
   const neverRun = last.isError && isNeverRunError(last.error)
   const loadError = last.isError && !neverRun
+
+  // A sync só consulta o portal para CNPJs ativos cadastrados: sem nenhum, ela
+  // termina sem abrir o portal. O aviso aponta o próximo passo do usuário.
+  const noActiveCnpjs =
+    (cnpjList.isSuccess && (cnpjList.data?.length ?? 0) === 0) ||
+    summary?.no_active_cnpjs === true
 
   async function handleSync() {
     setTriggerError(null)
@@ -79,6 +89,24 @@ export function SyncPage() {
         }
       />
 
+      {noActiveCnpjs ? (
+        <Alert
+          variant="warning"
+          className="mb-4"
+          action={
+            <Button variant="primary" onClick={() => navigate('/simpress/cnpjs')}>
+              Cadastrar CNPJ
+            </Button>
+          }
+        >
+          <p className="font-medium">Nenhum CNPJ cadastrado</p>
+          <p className="mt-1 text-[var(--text-secondary)]">
+            A sincronização só busca faturas dos CNPJs cadastrados. Enquanto não houver
+            nenhum, ela termina sem consultar o portal da Simpress.
+          </p>
+        </Alert>
+      ) : null}
+
       {flash ? (
         <Alert variant="warning" className="mb-4">
           {flash}
@@ -122,7 +150,9 @@ export function SyncPage() {
                 <span className="text-sm text-[var(--text-secondary)]">Sincronizando…</span>
               ) : (
                 <>
-                  {summary.ok ? (
+                  {summary.no_active_cnpjs ? (
+                    <Badge variant="muted">Nada a sincronizar</Badge>
+                  ) : summary.ok ? (
                     <Badge>Concluída com sucesso</Badge>
                   ) : (
                     <Badge variant="warning">Concluída com erros</Badge>
@@ -161,6 +191,20 @@ export function SyncPage() {
                 </p>
               </div>
             </div>
+            {summary.no_active_cnpjs ? (
+              <p className="mt-4 text-sm text-[var(--text-secondary)]">
+                Esta execução não consultou o portal: nenhum CNPJ ativo estava
+                cadastrado.{' '}
+                <button
+                  type="button"
+                  className="font-medium text-[var(--accent)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+                  onClick={() => navigate('/simpress/cnpjs')}
+                >
+                  Cadastrar um CNPJ
+                </button>{' '}
+                e sincronizar novamente.
+              </p>
+            ) : null}
             {summary.cnpj_warnings.length > 0 ? (
               <div className="mt-4">
                 <h3 className="mb-2 text-xs font-medium uppercase text-[var(--text-secondary)]">

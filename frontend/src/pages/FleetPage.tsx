@@ -1,3 +1,5 @@
+import { Card } from '../components/ui/Card'
+import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../components/ui/Table'
 import { useMemo, useState } from 'react'
 import { AppShell } from '../components/layout/AppShell'
 import { PageHeader } from '../components/layout/PageHeader'
@@ -58,70 +60,56 @@ export function FleetPage() {
                 ['Total', summary.total],
               ] as const
             ).map(([label, count]) => (
-              <div
-                key={label}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
-              >
+              <Card key={label}>
                 <p className="text-xs text-[var(--text-tertiary)]">{label}</p>
                 <p className="text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                   {count}
                 </p>
-                <Badge variant="muted">{label}</Badge>
-              </div>
+                </Card>
             ))}
           </div>
         ) : null}
 
-        <div className="overflow-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-left text-xs text-[var(--text-secondary)]">
-                <th className="px-3 py-2.5 font-medium">Nome</th>
-                <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 font-medium">IP</th>
-                <th className="px-3 py-2.5 font-medium">Última verificação</th>
-                <th className="px-3 py-2.5 font-medium">Toner</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Table className="min-w-[720px]">
+            <Thead>
+                <Th>Nome</Th>
+                <Th>Status</Th>
+                <Th>IP</Th>
+                <Th>Última verificação</Th>
+                <Th>Toner</Th>
+              </Thead>
+            <Tbody>
               {isLoading
-                ? Array.from({ length: 5 }, (_, i) => (
-                    <tr key={i} className="border-b border-[var(--border-subtle)]">
-                      <td colSpan={5} className="px-3 py-2">
-                        <Skeleton className="h-8 w-full" />
-                      </td>
-                    </tr>
-                  ))
+                ? <TableSkeletonRows columns={5} />
                 : sorted.map((row) => (
                     <tr
                       key={row.printer_id}
-                      className="cursor-pointer border-b border-[var(--border-subtle)] hover:bg-[var(--row-hover)]"
+                      className="cursor-pointer hover:bg-[var(--row-hover)]!"
                       onClick={() => setSelected(row)}
                     >
-                      <td className="px-3 py-2 font-medium text-[var(--text-primary)]">
+                      <Td className="font-medium text-[var(--text-primary)]">
                         {row.display_name}
-                      </td>
-                      <td className="px-3 py-2">
+                      </Td>
+                      <Td>
                         <Badge variant={statusBadgeVariant(row.fleet_status)}>
                           {statusLabel(row.fleet_status)}
                         </Badge>
-                      </td>
-                      <td className="px-3 py-2 text-[var(--text-secondary)]">
+                      </Td>
+                      <Td className="text-[var(--text-secondary)]">
                         {row.ip_address ?? '—'}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-[var(--text-secondary)]">
+                      </Td>
+                      <Td className="whitespace-nowrap text-[var(--text-secondary)]">
                         {row.last_checked_at
                           ? formatDateTime(row.last_checked_at)
                           : '—'}
-                      </td>
-                      <td className="px-3 py-2">
+                      </Td>
+                      <Td>
                         <TonerBar snmpEnabled={row.snmp_enabled} toner={row.toner} />
-                      </td>
+                      </Td>
                     </tr>
                   ))}
-            </tbody>
-          </table>
-        </div>
+            </Tbody>
+          </Table>
       </div>
 
       <FleetDetailDrawer

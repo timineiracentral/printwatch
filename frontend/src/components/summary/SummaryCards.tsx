@@ -1,3 +1,4 @@
+import { Card } from '../ui/Card'
 import { Link } from 'react-router-dom'
 import { useStatsSummary } from '../../hooks/useStatsSummary'
 import { formatNumberPtBr, formatTopLabel } from '../../lib/format'
@@ -11,13 +12,10 @@ const ERROR_MESSAGE =
 
 function SummaryCardSkeleton() {
   return (
-    <div
-      className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-      aria-hidden
-    >
+    <Card aria-hidden>
       <Skeleton className="mb-3 h-5 w-28" />
       <Skeleton className="h-8 w-24" />
-    </div>
+    </Card>
   )
 }
 

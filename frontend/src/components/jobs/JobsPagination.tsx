@@ -53,7 +53,7 @@ export function JobsPagination() {
             disabled={page <= 1}
             onClick={() => setPage(page - 1)}
             aria-label="Página anterior"
-            className="min-h-9 px-2"
+            size="sm"
           >
             <ChevronLeft className="size-4" aria-hidden />
           </Button>
@@ -66,7 +66,7 @@ export function JobsPagination() {
             disabled={page >= totalPages}
             onClick={() => setPage(page + 1)}
             aria-label="Próxima página"
-            className="min-h-9 px-2"
+            size="sm"
           >
             <ChevronRight className="size-4" aria-hidden />
           </Button>

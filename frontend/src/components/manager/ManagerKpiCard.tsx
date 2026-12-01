@@ -1,4 +1,5 @@
 import { formatBrl, formatNumberPtBr } from '../../lib/format'
+import { Card } from '../ui/Card'
 
 export interface ManagerKpiCardProps {
   label: string
@@ -14,7 +15,7 @@ function DeltaBadge({ delta }: { delta: number }) {
     <span
       className={[
         'ml-2 text-xs font-medium tabular-nums',
-        positive ? 'text-emerald-700' : 'text-red-700',
+        positive ? 'text-[var(--success)]' : 'text-[var(--destructive)]',
       ].join(' ')}
     >
       {positive ? '+' : ''}
@@ -31,7 +32,7 @@ export function ManagerKpiCard({
   previousLabel,
 }: ManagerKpiCardProps) {
   return (
-    <article className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+    <Card as="article">
       <p className="text-xs text-[var(--text-secondary)]">{label}</p>
       <p className="mt-2 flex flex-wrap items-baseline gap-1 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
         {value}
@@ -43,7 +44,7 @@ export function ManagerKpiCard({
       {previousLabel ? (
         <p className="mt-1 text-xs text-[var(--text-tertiary)]">{previousLabel}</p>
       ) : null}
-    </article>
+    </Card>
   )
 }
 

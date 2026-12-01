@@ -1,3 +1,4 @@
+import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 
 export interface UnmappedQueuesBannerProps {
@@ -18,12 +19,18 @@ export function UnmappedQueuesBanner({
       : `${n} filas detectadas ainda não cadastradas`
 
   return (
-    <div
-      role="status"
-      className="mb-6 rounded-lg border border-[#F5D90A] bg-[#FFF8E6] px-4 py-3"
+    <Alert
+      variant="warning"
+      className="mb-6"
+      action={
+        <Button
+          variant="secondary"
+          onClick={() => onRegisterQueue(queues[0] ?? '')}
+        >
+          Cadastrar fila detectada
+        </Button>
+      }
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
           <p className="text-sm font-medium text-[var(--text-primary)]">{label}</p>
           <details className="mt-2">
             <summary className="cursor-pointer text-sm text-[var(--accent)]">
@@ -35,14 +42,6 @@ export function UnmappedQueuesBanner({
               ))}
             </ul>
           </details>
-        </div>
-        <Button
-          variant="secondary"
-          onClick={() => onRegisterQueue(queues[0] ?? '')}
-        >
-          Cadastrar fila detectada
-        </Button>
-      </div>
-    </div>
+        </Alert>
   )
 }

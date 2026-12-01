@@ -1,3 +1,4 @@
+import { Card } from '../ui/Card'
 export type SummaryCardVariant = 'metric' | 'top'
 
 export interface SummaryCardProps {
@@ -20,9 +21,7 @@ export function SummaryCard({
   const displayValue = isEmpty ? emptyText : value
 
   return (
-    <article
-      className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-    >
+    <Card as="article">
       <p className="text-xs text-[var(--text-secondary)]">{label}</p>
       {variant === 'metric' ? (
         <p
@@ -43,6 +42,6 @@ export function SummaryCard({
           {displayValue}
         </p>
       )}
-    </article>
+    </Card>
   )
 }

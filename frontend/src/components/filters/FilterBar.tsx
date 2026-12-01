@@ -6,6 +6,7 @@ import { Input } from '../ui/Input'
 import { DatePresetGroup } from './DatePresetGroup'
 import { Select } from '../ui/Select'
 import { PrinterCombobox } from './PrinterCombobox'
+import { Card } from '../ui/Card'
 
 /**
  * Preset "Mês atual" nos filtros da tabela (date_from → hoje) é independente do
@@ -29,10 +30,7 @@ export function FilterBar() {
   }, [debouncedSearch, filters.search, setFilters])
 
   return (
-    <section
-      className="flex flex-col gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
-      aria-label="Filtros"
-    >
+    <Card as="section" className="flex flex-col gap-4" aria-label="Filtros">
       <div className="flex flex-wrap items-center gap-4">
         <DatePresetGroup filters={filters} onPreset={applyDatePreset} />
         <Button variant="ghost" type="button" onClick={clearFilters} className="ml-auto">
@@ -100,6 +98,6 @@ export function FilterBar() {
           }}
         />
       </div>
-    </section>
+    </Card>
   )
 }

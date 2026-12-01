@@ -1,5 +1,7 @@
+import { Table, Tbody, Td, Th, Thead } from '../ui/Table'
 import type { ManagerTopEntry } from '../../types/api'
 import { formatBrl, formatNumberPtBr } from '../../lib/format'
+import { Card } from '../ui/Card'
 
 export interface ManagerTopTablesProps {
   topUsers: ManagerTopEntry[]
@@ -18,41 +20,39 @@ function TopTable({
   hasRates: boolean
 }) {
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+    <Card as="section">
       <h3 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
       {rows.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">Sem dados no período</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-[var(--text-tertiary)]">
-              <th className="pb-2 font-medium">Nome</th>
-              <th className="pb-2 text-right font-medium">Páginas</th>
+        <Table bare wrapperClassName="-mx-3">
+          <Thead>
+              <Th>Nome</Th>
+              <Th align="right">Páginas</Th>
               {hasRates ? (
-                <th className="pb-2 text-right font-medium">Custo</th>
+                <Th align="right">Custo</Th>
               ) : null}
-            </tr>
-          </thead>
-          <tbody>
+            </Thead>
+          <Tbody striped={false}>
             {rows.map((row) => (
-              <tr key={row.name} className="border-t border-[var(--border-subtle)]">
-                <td className="py-2 pr-2 text-[var(--text-primary)]">{row.name}</td>
-                <td className="py-2 text-right tabular-nums">
+              <tr key={row.name}>
+                <Td className="text-[var(--text-primary)]">{row.name}</Td>
+                <Td numeric>
                   {formatNumberPtBr(row.pages)}
-                </td>
+                </Td>
                 {hasRates ? (
-                  <td className="py-2 text-right tabular-nums text-[var(--text-secondary)]">
+                  <Td numeric className="text-[var(--text-secondary)]">
                     {row.estimated_cost != null
                       ? formatBrl(Number(row.estimated_cost))
                       : '—'}
-                  </td>
+                  </Td>
                 ) : null}
               </tr>
             ))}
-          </tbody>
-        </table>
+          </Tbody>
+        </Table>
       )}
-    </section>
+    </Card>
   )
 }
 

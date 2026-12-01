@@ -1,3 +1,5 @@
+import { Alert } from '../../components/ui/Alert'
+import { Card } from '../../components/ui/Card'
 import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
@@ -67,7 +69,7 @@ export function SyncPage() {
             ) : null}
             <Button
               variant="primary"
-              className={inProgress ? 'min-h-11 opacity-50' : 'min-h-11'}
+              className={inProgress ? 'opacity-50' : undefined}
               disabled={inProgress || trigger.isPending}
               onClick={() => void handleSync()}
             >
@@ -78,9 +80,9 @@ export function SyncPage() {
       />
 
       {flash ? (
-        <div className="mb-4 rounded-lg border border-[#F5D90A] bg-[#FFF8E6] px-4 py-2 text-sm text-[#8A6D00]">
+        <Alert variant="warning" className="mb-4">
           {flash}
-        </div>
+        </Alert>
       ) : null}
       {triggerError ? (
         <div className="mb-4">
@@ -92,10 +94,7 @@ export function SyncPage() {
         Sync automático diário às 08:00 (horário de Brasília).
       </p>
 
-      <section
-        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
-        aria-labelledby="sync-last-title"
-      >
+      <Card as="section" aria-labelledby="sync-last-title">
         <h2 id="sync-last-title" className="mb-4 text-[17px] font-semibold text-[var(--text-primary)]">
           Última sincronização
         </h2>
@@ -120,7 +119,7 @@ export function SyncPage() {
           <>
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {inProgress ? (
-                <span className="text-sm text-[var(--text-secondary)]">Sincronizando...</span>
+                <span className="text-sm text-[var(--text-secondary)]">Sincronizando…</span>
               ) : (
                 <>
                   {summary.ok ? (
@@ -201,7 +200,7 @@ export function SyncPage() {
             ) : null}
           </>
         )}
-      </section>
+      </Card>
     </>
   )
 }

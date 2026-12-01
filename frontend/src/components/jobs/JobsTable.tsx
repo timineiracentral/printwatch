@@ -1,3 +1,4 @@
+import { Checkbox } from '../ui/Checkbox'
 import { FileQuestion, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useFleetStatusMap } from '../../hooks/useFleetStatusMap'
@@ -75,15 +76,12 @@ export function JobsTable() {
   return (
     <>
       <div className="mb-2 flex justify-end">
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-secondary)]">
-          <input
-            type="checkbox"
-            className="size-4 rounded border-[var(--border)]"
-            checked={showCostColumn}
-            onChange={(e) => setShowCostColumn(e.target.checked)}
-          />
-          Exibir custo estimado
-        </label>
+        <Checkbox
+          className="text-[var(--text-secondary)]"
+          checked={showCostColumn}
+          onChange={(e) => setShowCostColumn(e.target.checked)}
+          label="Exibir custo estimado"
+        />
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
@@ -250,7 +248,7 @@ export function JobsTable() {
                               {showCorrection ? (
                                 <Button
                                   variant="ghost"
-                                  className="min-h-8 px-2 text-xs"
+                                  size="sm"
                                   onClick={() => setCorrectionJob(job)}
                                 >
                                   Corrigir cor

@@ -10,11 +10,12 @@ import { Dialog } from '../../components/ui/Dialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { Input } from '../../components/ui/Input'
-import { Skeleton } from '../../components/ui/Skeleton'
+import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useSimpressCnpjs } from '../../hooks/useSimpressCnpjs'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { isValidCnpj, normalizeCnpj } from '../../lib/simpressCnpj'
 import type { CnpjCreate, CnpjRead, CnpjUpdate } from '../../types/api'
+import { Alert } from '../../components/ui/Alert'
 
 export function CnpjsPage() {
   const [search, setSearch] = useState('')
@@ -88,9 +89,9 @@ export function CnpjsPage() {
         }
       />
       {successMsg ? (
-        <div className="mb-4 rounded-lg border border-[var(--accent)] bg-[var(--accent-tint)] px-4 py-2 text-sm text-[var(--accent)]">
+        <Alert variant="success" className="mb-4" onDismiss={() => setSuccessMsg(null)}>
           {successMsg}
-        </div>
+        </Alert>
       ) : null}
       <div className="mb-4 flex justify-end">
         <SettingsSearch value={search} onChange={setSearch} />
@@ -98,36 +99,21 @@ export function CnpjsPage() {
       {list.isError ? (
         <ErrorBanner message="Erro ao carregar CNPJs." onRetry={() => void list.refetch()} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)]">
+        <Table>
+            <Thead>
                 {['CNPJ', 'Nome', 'Status', 'Ações'].map((h) => (
-                  <th
-                    key={h}
-                    scope="col"
-                    className="px-3 py-2 text-left text-xs font-medium uppercase text-[var(--text-secondary)]"
-                  >
+                  <Th key={h}>
                     {h}
-                  </th>
+                  </Th>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </Thead>
+            <Tbody>
               {list.isLoading
-                ? Array.from({ length: 5 }, (_, i) => (
-                    <tr key={i}>
-                      {Array.from({ length: 4 }, (_, j) => (
-                        <td key={j} className="px-3 py-2">
-                          <Skeleton className="h-4 w-24" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
+                ? <TableSkeletonRows columns={4} />
                 : items.length === 0
                   ? (
                       <tr>
-                        <td colSpan={4}>
+                        <Td colSpan={4}>
                           <EmptyState
                             icon={<Building2 className="mx-auto size-10" />}
                             heading="Nenhum CNPJ"
@@ -135,14 +121,14 @@ export function CnpjsPage() {
                             actionLabel="Cadastrar primeiro CNPJ"
                             onAction={openCreate}
                           />
-                        </td>
+                        </Td>
                       </tr>
                     )
-                  : items.map((c, idx) => (
-                      <tr key={c.id} className={idx % 2 === 1 ? 'bg-[var(--bg-muted)]/40' : ''}>
-                        <td className="px-3 py-2 font-mono text-xs">{c.cnpj}</td>
-                        <td className="px-3 py-2">{c.name}</td>
-                        <td className="px-3 py-2">
+                  : items.map((c) => (
+                      <tr key={c.id}>
+                        <Td className="font-mono text-xs">{c.cnpj}</Td>
+                        <Td>{c.name}</Td>
+                        <Td>
                           <div className="flex gap-1">
                             {c.invoice_match_warning ? (
                               <Badge
@@ -154,14 +140,14 @@ export function CnpjsPage() {
                             ) : null}
                             <Badge>Ativo</Badge>
                           </div>
-                        </td>
-                        <td className="px-3 py-2 flex gap-2">
-                          <Button variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => openEdit(c)}>
+                        </Td>
+                        <Td className="flex gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
                             Editar
                           </Button>
                           <Button
                             variant="ghost"
-                            className="min-h-8 px-2 text-xs"
+                            size="sm"
                             onClick={() => {
                               setConfirmError(null)
                               setConfirmId(c.id)
@@ -169,12 +155,11 @@ export function CnpjsPage() {
                           >
                             Desativar
                           </Button>
-                        </td>
+                        </Td>
                       </tr>
                     ))}
-            </tbody>
-          </table>
-        </div>
+            </Tbody>
+          </Table>
       )}
       <Dialog
         open={dialogOpen}

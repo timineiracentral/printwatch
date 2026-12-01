@@ -1,3 +1,4 @@
+import { Checkbox } from '../ui/Checkbox'
 import { useEffect, useMemo, useState } from 'react'
 import { usePrintersRegistry } from '../../hooks/usePrintersRegistry'
 import { useUserPrinterAccess } from '../../hooks/useUserPrinterAccess'
@@ -114,16 +115,16 @@ export function UserPrinterAccessSection({ userId }: { userId: number }) {
           ) : null}
           <div className="max-h-48 space-y-1 overflow-y-auto rounded border border-[var(--border-subtle)] p-2">
             {sortedOptions.map((opt) => (
-              <label
+              <div
                 key={opt.id}
-                className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-[var(--row-hover)]"
+                className="flex items-center gap-2 rounded px-1 py-1 hover:bg-[var(--row-hover)]"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
+                  className="flex-1"
                   checked={selectedIds.has(opt.id)}
                   onChange={() => togglePrinter(opt.id, opt.label)}
+                  label={opt.label}
                 />
-                <span className="flex-1">{opt.label}</span>
                 {selectedIds.has(opt.id) ? (
                   <button
                     type="button"
@@ -135,7 +136,7 @@ export function UserPrinterAccessSection({ userId }: { userId: number }) {
                       : 'Definir padrão'}
                   </button>
                 ) : null}
-              </label>
+              </div>
             ))}
           </div>
           <div className="mt-3 flex items-center gap-2">

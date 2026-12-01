@@ -1,6 +1,7 @@
 import type { ManagerDatePreset } from '../../hooks/useUrlManagerFilters'
 import type { ManagerFilters } from '../../types/api'
 import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
 
 const PRESETS: { id: ManagerDatePreset; label: string }[] = [
   { id: 'today', label: 'Hoje' },
@@ -22,7 +23,7 @@ export function ManagerFilterBar({
   onCustomDates,
 }: ManagerFilterBarProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+    <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         {PRESETS.map((p) => (
           <Button
@@ -59,6 +60,6 @@ export function ManagerFilterBar({
           />
         </label>
       </div>
-    </div>
+    </Card>
   )
 }

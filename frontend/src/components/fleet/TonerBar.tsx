@@ -6,9 +6,9 @@ export interface TonerBarProps {
 }
 
 function levelClass(pct: number): string {
-  if (pct < 10) return 'bg-red-500'
-  if (pct < 20) return 'bg-amber-500'
-  return 'bg-emerald-600'
+  if (pct < 10) return 'bg-[var(--destructive)]'
+  if (pct < 20) return 'bg-[var(--warning-solid)]'
+  return 'bg-[var(--success)]'
 }
 
 export function TonerBar({ snmpEnabled, toner }: TonerBarProps) {

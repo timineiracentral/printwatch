@@ -13,7 +13,7 @@ export function Badge({ children, variant = 'default', title }: BadgeProps) {
         variant === 'muted'
           ? 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
           : variant === 'warning'
-            ? 'bg-[#FFF8E6] text-[#8A6D00]'
+            ? 'bg-[var(--warning-bg)] text-[var(--warning-text)]'
             : 'bg-[var(--accent-tint)] text-[var(--accent)]',
       ].join(' ')}
     >

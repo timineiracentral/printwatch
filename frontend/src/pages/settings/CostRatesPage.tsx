@@ -1,3 +1,4 @@
+import { Card } from '../../components/ui/Card'
 import { Coins } from 'lucide-react'
 import { useState } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -7,9 +8,11 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { Input } from '../../components/ui/Input'
 import { Skeleton } from '../../components/ui/Skeleton'
+import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useCostRates } from '../../hooks/useCostRates'
 import { formatBrl, formatDateTime } from '../../lib/format'
 import type { CostRateCreate } from '../../types/api'
+import { Alert } from '../../components/ui/Alert'
 
 function parseRateInput(value: string): number | null {
   const normalized = value.trim().replace(',', '.')
@@ -62,12 +65,12 @@ export function CostRatesPage() {
     <>
       <PageHeader title="Tarifas" />
       {successMsg ? (
-        <div className="mb-4 rounded-lg border border-[var(--accent)] bg-[var(--accent-tint)] px-4 py-2 text-sm text-[var(--accent)]">
+        <Alert variant="success" className="mb-4" onDismiss={() => setSuccessMsg(null)}>
           {successMsg}
-        </div>
+        </Alert>
       ) : null}
 
-      <section className="mb-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      <Card as="section" className="mb-8">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">Tarifa vigente</h2>
         {current.isLoading ? (
           <Skeleton className="h-6 w-48" />
@@ -89,9 +92,9 @@ export function CostRatesPage() {
             </div>
           </dl>
         ) : null}
-      </section>
+      </Card>
 
-      <section className="mb-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+      <Card as="section" className="mb-8">
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">Nova vigência</h2>
         <form onSubmit={(e) => void handleSubmit(e)} className="flex max-w-md flex-col gap-3">
           {formError ? <ErrorBanner message={formError} /> : null}
@@ -119,76 +122,57 @@ export function CostRatesPage() {
             Cadastrar vigência
           </Button>
         </form>
-      </section>
+      </Card>
 
       <section>
         <h2 className="mb-3 text-sm font-semibold text-[var(--text-primary)]">Histórico</h2>
         {list.isError ? (
           <ErrorBanner message="Erro ao carregar histórico." onRetry={() => void list.refetch()} />
         ) : (
-          <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)]">
+          <Table>
+              <Thead>
                   {['Vigência desde', 'Mono', 'Color', 'Cadastro'].map((h) => (
-                    <th
-                      key={h}
-                      scope="col"
-                      className="px-3 py-2 text-left text-xs font-medium uppercase text-[var(--text-secondary)]"
-                    >
+                    <Th key={h}>
                       {h}
-                    </th>
+                    </Th>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </Thead>
+              <Tbody>
                 {list.isLoading
-                  ? Array.from({ length: 3 }, (_, i) => (
-                      <tr key={i}>
-                        {Array.from({ length: 4 }, (_, j) => (
-                          <td key={j} className="px-3 py-2">
-                            <Skeleton className="h-4 w-24" />
-                          </td>
-                        ))}
-                      </tr>
-                    ))
+                  ? <TableSkeletonRows columns={4} />
                   : (list.data ?? []).length === 0
                     ? (
                         <tr>
-                          <td colSpan={4}>
+                          <Td colSpan={4}>
                             <EmptyState
                               icon={<Coins className="mx-auto size-10" />}
                               heading="Nenhuma tarifa cadastrada"
                             />
-                          </td>
+                          </Td>
                         </tr>
                       )
-                    : (list.data ?? []).map((row, idx) => {
+                    : (list.data ?? []).map((row) => {
                         const isCurrent = current.data?.id === row.id
                         return (
-                          <tr
-                            key={row.id}
-                            className={idx % 2 === 1 ? 'bg-[var(--bg-muted)]/40' : ''}
-                          >
-                            <td className="px-3 py-2 whitespace-nowrap">
+                          <tr key={row.id}>
+                            <Td className="whitespace-nowrap">
                               {formatDateTime(row.valid_from)}
                               {isCurrent ? (
                                 <span className="ml-2 inline-block">
                                   <Badge>Vigente</Badge>
                                 </span>
                               ) : null}
-                            </td>
-                            <td className="px-3 py-2 tabular-nums">{formatRateDisplay(row.rate_mono)}</td>
-                            <td className="px-3 py-2 tabular-nums">{formatRateDisplay(row.rate_color)}</td>
-                            <td className="px-3 py-2 text-[var(--text-secondary)]">
+                            </Td>
+                            <Td className="tabular-nums">{formatRateDisplay(row.rate_mono)}</Td>
+                            <Td className="tabular-nums">{formatRateDisplay(row.rate_color)}</Td>
+                            <Td className="text-[var(--text-secondary)]">
                               {formatDateTime(row.created_at)}
-                            </td>
+                            </Td>
                           </tr>
                         )
                       })}
-              </tbody>
-            </table>
-          </div>
+              </Tbody>
+            </Table>
         )}
       </section>
     </>

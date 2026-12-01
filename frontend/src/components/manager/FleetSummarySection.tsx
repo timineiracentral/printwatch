@@ -1,7 +1,9 @@
+import { Table, Tbody, Td, Th, Thead } from '../ui/Table'
 import { Link } from 'react-router-dom'
 import { Badge } from '../ui/Badge'
 import { TonerBar } from '../fleet/TonerBar'
 import type { FleetSummaryBlock } from '../../types/api'
+import { Card } from '../ui/Card'
 
 export interface FleetSummarySectionProps {
   fleetSummary: FleetSummaryBlock
@@ -23,7 +25,7 @@ export function FleetSummarySection({ fleetSummary }: FleetSummarySectionProps) 
   const { counts, items } = fleetSummary
 
   return (
-    <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+    <Card as="section">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-[var(--text-primary)]">Frota</h2>
         <Link
@@ -41,25 +43,22 @@ export function FleetSummarySection({ fleetSummary }: FleetSummarySectionProps) 
       {items.length === 0 ? (
         <p className="text-sm text-[var(--text-tertiary)]">Nenhuma impressora ativa.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-left text-xs text-[var(--text-secondary)]">
-                <th className="py-2 pr-3 font-medium">Impressora</th>
-                <th className="py-2 pr-3 font-medium">Status</th>
-                <th className="py-2 font-medium">Toner</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Table bare wrapperClassName="-mx-3" className="min-w-[480px]">
+            <Thead>
+                <Th>Impressora</Th>
+                <Th>Status</Th>
+                <Th>Toner</Th>
+              </Thead>
+            <Tbody striped={false}>
               {items.map((row) => (
-                <tr key={row.printer_id} className="border-b border-[var(--border-subtle)]">
-                  <td className="py-2 pr-3">{row.display_name}</td>
-                  <td className="py-2 pr-3">
+                <tr key={row.printer_id}>
+                  <Td>{row.display_name}</Td>
+                  <Td>
                     <Badge variant={statusBadgeVariant(row.fleet_status)}>
                       {statusLabel(row.fleet_status)}
                     </Badge>
-                  </td>
-                  <td className="py-2">
+                  </Td>
+                  <Td>
                     <TonerBar
                       snmpEnabled={row.snmp_enabled}
                       toner={
@@ -73,13 +72,12 @@ export function FleetSummarySection({ fleetSummary }: FleetSummarySectionProps) 
                           : null
                       }
                     />
-                  </td>
+                  </Td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </Tbody>
+          </Table>
       )}
-    </section>
+    </Card>
   )
 }

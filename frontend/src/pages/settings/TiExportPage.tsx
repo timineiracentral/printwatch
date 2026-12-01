@@ -17,7 +17,7 @@ export function TiExportPage() {
   const titleName = data?.[0]?.display_name ?? 'Usuário'
 
   return (
-    <div className="min-h-screen bg-white p-8 text-[var(--text-primary)] print:p-4">
+    <div className="min-h-screen bg-[var(--bg-surface)] p-8 text-[var(--text-primary)] print:p-4">
       <div className="mb-6 flex flex-wrap items-center gap-3 print:hidden">
         <Link to="/settings/users" className="text-sm text-[var(--accent)] underline">
           ← Voltar para usuários

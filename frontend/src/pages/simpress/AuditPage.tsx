@@ -5,7 +5,7 @@ import { PageHeader } from '../../components/layout/PageHeader'
 import { Badge } from '../../components/ui/Badge'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
-import { Skeleton } from '../../components/ui/Skeleton'
+import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useSimpressAudit } from '../../hooks/useSimpressAudit'
 import type { MessageAuditRead } from '../../types/api'
 
@@ -67,61 +67,46 @@ export function AuditPage() {
   return (
     <>
       <PageHeader title="Audit" />
-      <p className="text-xs text-[var(--text-secondary)]">
+      <p className="mb-4 text-xs text-[var(--text-secondary)]">
         Tentativas de envio WhatsApp (resumo). Mais recentes primeiro.
       </p>
 
       {isError ? (
         <ErrorBanner message="Erro ao carregar audit." onRetry={() => void refetch()} />
-      ) : isLoading ? (
-        <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border-subtle)]">
-          <table className="w-full text-sm">
-            <tbody>
-              {Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i}>
-                  <td colSpan={8} className="px-3 py-3">
-                    <Skeleton className="h-4 w-full" />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-left text-xs font-medium uppercase text-[var(--text-tertiary)]">
-                <th scope="col" className="px-3 py-2">
+        <Table>
+            <Thead>
+                <Th>
                   Quando
-                </th>
-                <th scope="col" className="px-3 py-2">
+                </Th>
+                <Th>
                   Resultado
-                </th>
-                <th scope="col" className="px-3 py-2">
+                </Th>
+                <Th>
                   Estágio
-                </th>
-                <th scope="col" className="px-3 py-2">
+                </Th>
+                <Th>
                   Tipo
-                </th>
-                <th scope="col" className="px-3 py-2">
+                </Th>
+                <Th>
                   Contato
-                </th>
-                <th scope="col" className="px-3 py-2">
+                </Th>
+                <Th>
                   HTTP
-                </th>
-                <th scope="col" className="px-3 py-2">
+                </Th>
+                <Th>
                   Variant
-                </th>
-                <th scope="col" className="px-3 py-2">
+                </Th>
+                <Th>
                   Provider
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 ? (
+                </Th>
+              </Thead>
+            <Tbody>
+              {isLoading ? (
+                <TableSkeletonRows columns={8} />
+              ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={8}>
+                  <Td colSpan={8}>
                     <EmptyState
                       icon={<ScrollText className="mx-auto size-10" />}
                       heading="Nenhum envio registrado"
@@ -129,48 +114,42 @@ export function AuditPage() {
                       actionLabel="Ir para Sync"
                       onAction={() => navigate('/simpress/sync')}
                     />
-                  </td>
+                  </Td>
                 </tr>
               ) : (
-                items.map((row, idx) => {
+                items.map((row) => {
                   const contact = contactDisplay(row)
                   const provider = providerDisplay(row)
                   const variant = variantDisplay(row)
 
                   return (
-                    <tr key={row.id} className={idx % 2 === 1 ? 'bg-[var(--bg-muted)]/40' : ''}>
-                      <td className="px-3 py-2">{formatTimestamp(row.created_at)}</td>
-                      <td className="px-3 py-2">
+                    <tr key={row.id}>
+                      <Td>{formatTimestamp(row.created_at)}</Td>
+                      <Td>
                         {row.outcome === 'ok' ? (
                           <Badge>OK</Badge>
                         ) : (
                           <Badge variant="warning">Falha</Badge>
                         )}
-                      </td>
-                      <td className="px-3 py-2">{stageLabel(row.stage)}</td>
-                      <td className="px-3 py-2">{partLabel(row.part)}</td>
-                      <td
-                        className={[
-                          'px-3 py-2',
-                          contact.mono ? 'font-mono text-xs' : '',
-                        ].join(' ')}
-                      >
+                      </Td>
+                      <Td>{stageLabel(row.stage)}</Td>
+                      <Td>{partLabel(row.part)}</Td>
+                      <Td className={contact.mono ? 'font-mono text-xs' : undefined}>
                         {contact.text}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs">
+                      </Td>
+                      <Td className="font-mono text-xs">
                         {row.http_status ?? '—'}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs">{variant}</td>
-                      <td className="px-3 py-2 font-mono text-xs" title={provider.title}>
+                      </Td>
+                      <Td className="font-mono text-xs">{variant}</Td>
+                      <Td className="font-mono text-xs" title={provider.title}>
                         {provider.display}
-                      </td>
+                      </Td>
                     </tr>
                   )
                 })
               )}
-            </tbody>
-          </table>
-        </div>
+            </Tbody>
+          </Table>
       )}
     </>
   )

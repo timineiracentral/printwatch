@@ -13,7 +13,9 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
-import { Skeleton } from '../../components/ui/Skeleton'
+import { Alert } from '../../components/ui/Alert'
+import { Checkbox } from '../../components/ui/Checkbox'
+import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useDepartments } from '../../hooks/useDepartments'
 import { useFleet } from '../../hooks/useFleet'
@@ -207,19 +209,9 @@ export function PrintersPage() {
       />
 
       {successMsg ? (
-        <div
-          role="status"
-          className="mb-4 flex items-center justify-between rounded-lg border border-[var(--accent)] bg-[var(--accent-tint)] px-4 py-2 text-sm text-[var(--accent)]"
-        >
-          <span>{successMsg}</span>
-          <button
-            type="button"
-            className="text-xs underline"
-            onClick={() => setSuccessMsg(null)}
-          >
-            Fechar
-          </button>
-        </div>
+        <Alert variant="success" className="mb-4" onDismiss={() => setSuccessMsg(null)}>
+          {successMsg}
+        </Alert>
       ) : null}
 
       <UnmappedQueuesBanner
@@ -237,11 +229,8 @@ export function PrintersPage() {
           onRetry={() => void list.refetch()}
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <div className="max-h-[calc(100vh-320px)] overflow-x-auto overflow-y-auto">
-            <table className="w-full min-w-[720px] border-collapse text-sm">
-              <thead className="sticky top-0 z-[1] bg-[var(--bg-surface)]">
-                <tr className="border-b border-[var(--border-subtle)]">
+        <Table className="min-w-[720px]" wrapperClassName="max-h-[calc(100vh-320px)] overflow-y-auto">
+              <Thead className="sticky top-0 z-[1] bg-[var(--bg-surface)]">
                   {[
                     'Nome',
                     'Fila no servidor',
@@ -251,31 +240,18 @@ export function PrintersPage() {
                     'Cadastro',
                     'Ações',
                   ].map((h) => (
-                    <th
-                      key={h}
-                      scope="col"
-                      className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-[var(--text-secondary)]"
-                    >
+                    <Th key={h}>
                       {h}
-                    </th>
+                    </Th>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
+                </Thead>
+              <Tbody>
                 {list.isLoading
-                  ? Array.from({ length: 5 }, (_, i) => (
-                      <tr key={i} className="border-b border-[var(--border-subtle)]">
-                        {Array.from({ length: 7 }, (_, j) => (
-                          <td key={j} className="px-3 py-2">
-                            <Skeleton className="h-4 w-full max-w-[140px]" />
-                          </td>
-                        ))}
-                      </tr>
-                    ))
+                  ? <TableSkeletonRows columns={7} />
                   : filtered.length === 0
                     ? (
                         <tr>
-                          <td colSpan={7}>
+                          <Td colSpan={7}>
                             <EmptyState
                               icon={<Printer className="mx-auto size-10" />}
                               heading="Nenhuma impressora"
@@ -283,30 +259,24 @@ export function PrintersPage() {
                               actionLabel="Cadastrar primeira impressora"
                               onAction={() => openCreate()}
                             />
-                          </td>
+                          </Td>
                         </tr>
                       )
-                    : filtered.map((p, idx) => (
-                        <tr
-                          key={p.id}
-                          className={[
-                            'border-b border-[var(--border-subtle)] h-10',
-                            idx % 2 === 1 ? 'bg-[var(--bg-muted)]/40' : '',
-                          ].join(' ')}
-                        >
-                          <td className="px-3 py-2 font-medium">
+                    : filtered.map((p) => (
+                        <tr key={p.id}>
+                          <Td className="font-medium">
                             <div className="flex flex-wrap items-center gap-1">
                               {p.display_name}
                               {p.color_capability === 'mono_only' ? (
                                 <Badge variant="muted">Somente P&B</Badge>
                               ) : null}
                             </div>
-                          </td>
-                          <td className="px-3 py-2 text-[var(--text-secondary)]">
+                          </Td>
+                          <Td className="text-[var(--text-secondary)]">
                             {p.cups_queue_name}
-                          </td>
-                          <td className="px-3 py-2">{p.location ?? '—'}</td>
-                          <td className="px-3 py-2">
+                          </Td>
+                          <Td>{p.location ?? '—'}</Td>
+                          <Td>
                             {(() => {
                               const fleet = fleetByPrinterId.get(p.id)
                               return fleet ? (
@@ -323,25 +293,25 @@ export function PrintersPage() {
                                 <span className="text-[var(--text-tertiary)]">—</span>
                               )
                             })()}
-                          </td>
-                          <td className="px-3 py-2">
+                          </Td>
+                          <Td>
                             <TonerBar
                               snmpEnabled={p.snmp_enabled}
                               toner={fleetByPrinterId.get(p.id)?.toner}
                             />
-                          </td>
-                          <td className="px-3 py-2">
+                          </Td>
+                          <Td>
                             {p.is_active ? (
                               <Badge>Ativa</Badge>
                             ) : (
                               <Badge variant="muted">Inativa</Badge>
                             )}
-                          </td>
-                          <td className="px-3 py-2">
+                          </Td>
+                          <Td>
                             <div className="flex gap-2">
                               <Button
                                 variant="ghost"
-                                className="min-h-8 px-2 py-1 text-xs"
+                                size="sm"
                                 aria-label={`Editar impressora ${p.display_name}`}
                                 onClick={() => openEdit(p)}
                               >
@@ -350,7 +320,7 @@ export function PrintersPage() {
                               {p.is_active ? (
                                 <Button
                                   variant="ghost"
-                                  className="min-h-8 px-2 py-1 text-xs"
+                                  size="sm"
                                   aria-label={`Registrar contador ${p.display_name}`}
                                   onClick={() => setMeterPrinter(p)}
                                 >
@@ -360,7 +330,7 @@ export function PrintersPage() {
                               {p.is_active ? (
                                 <Button
                                   variant="ghost"
-                                  className="min-h-8 px-2 py-1 text-xs"
+                                  size="sm"
                                   aria-label={`Desativar impressora ${p.display_name}`}
                                   onClick={() => setConfirmId(p.id)}
                                 >
@@ -368,13 +338,11 @@ export function PrintersPage() {
                                 </Button>
                               ) : null}
                             </div>
-                          </td>
+                          </Td>
                         </tr>
                       ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </Tbody>
+            </Table>
       )}
 
       <Dialog
@@ -475,18 +443,14 @@ export function PrintersPage() {
               setForm((f) => ({ ...f, color_capability: e.target.value }))
             }
           />
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 rounded border-[var(--border)]"
+          <Checkbox
               checked={form.snmp_enabled}
               disabled={!form.ip_address.trim()}
               onChange={(e) =>
                 setForm((f) => ({ ...f, snmp_enabled: e.target.checked }))
               }
-            />
-            Monitorar toner via SNMP
-          </label>
+            label="Monitorar toner via SNMP"
+          />
           {!form.ip_address.trim() ? (
             <p className="text-xs text-[var(--text-tertiary)]">
               Informe o IP para habilitar SNMP.

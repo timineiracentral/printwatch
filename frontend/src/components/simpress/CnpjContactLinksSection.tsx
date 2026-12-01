@@ -1,3 +1,4 @@
+import { Checkbox } from '../ui/Checkbox'
 import { useEffect, useMemo, useState } from 'react'
 import { useCnpjContacts } from '../../hooks/useSimpressLinks'
 import { useSimpressContacts } from '../../hooks/useSimpressContacts'
@@ -73,17 +74,13 @@ export function CnpjContactLinksSection({ cnpjId }: { cnpjId: number }) {
               </p>
             ) : (
               sortedOptions.map((opt) => (
-                <label
+                <Checkbox
                   key={opt.id}
-                  className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-[var(--row-hover)]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(opt.id)}
-                    onChange={() => toggle(opt.id)}
-                  />
-                  <span className="flex-1">{opt.label}</span>
-                </label>
+                  className="rounded px-1 py-1 hover:bg-[var(--row-hover)]"
+                  checked={selectedIds.has(opt.id)}
+                  onChange={() => toggle(opt.id)}
+                  label={opt.label}
+                />
               ))
             )}
           </div>

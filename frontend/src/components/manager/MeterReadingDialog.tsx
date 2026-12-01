@@ -108,7 +108,7 @@ export function MeterReadingDialog({
           </label>
         </div>
         {error ? (
-          <p className="mt-3 text-sm text-red-700" role="alert">
+          <p className="mt-3 text-sm text-[var(--destructive)]" role="alert">
             {error}
           </p>
         ) : null}

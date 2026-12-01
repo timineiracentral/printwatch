@@ -9,11 +9,12 @@ import { Dialog } from '../../components/ui/Dialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { Input } from '../../components/ui/Input'
-import { Skeleton } from '../../components/ui/Skeleton'
+import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useCostCenters } from '../../hooks/useCostCenters'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { normalizeOrgCode } from '../../lib/normalize'
 import type { CostCenterCreate, CostCenterRead, CostCenterUpdate } from '../../types/api'
+import { Alert } from '../../components/ui/Alert'
 
 export function CostCentersPage() {
   const { list, create, update, deactivate } = useCostCenters(false)
@@ -84,9 +85,9 @@ export function CostCentersPage() {
         }
       />
       {successMsg ? (
-        <div className="mb-4 rounded-lg border border-[var(--accent)] bg-[var(--accent-tint)] px-4 py-2 text-sm text-[var(--accent)]">
+        <Alert variant="success" className="mb-4" onDismiss={() => setSuccessMsg(null)}>
           {successMsg}
-        </div>
+        </Alert>
       ) : null}
       <div className="mb-4 flex justify-end">
         <SettingsSearch value={search} onChange={setSearch} />
@@ -94,63 +95,51 @@ export function CostCentersPage() {
       {list.isError ? (
         <ErrorBanner message="Erro ao carregar centros de custo." onRetry={() => void list.refetch()} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)]">
+        <Table>
+            <Thead>
                 {['Código', 'Nome', 'Status', 'Ações'].map((h) => (
-                  <th key={h} scope="col" className="px-3 py-2 text-left text-xs font-medium uppercase text-[var(--text-secondary)]">
+                  <Th key={h}>
                     {h}
-                  </th>
+                  </Th>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </Thead>
+            <Tbody>
               {list.isLoading
-                ? Array.from({ length: 5 }, (_, i) => (
-                    <tr key={i}>
-                      {Array.from({ length: 4 }, (_, j) => (
-                        <td key={j} className="px-3 py-2">
-                          <Skeleton className="h-4 w-24" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
+                ? <TableSkeletonRows columns={4} />
                 : filtered.length === 0
                   ? (
                       <tr>
-                        <td colSpan={4}>
+                        <Td colSpan={4}>
                           <EmptyState
                             icon={<Wallet className="mx-auto size-10" />}
                             heading="Nenhum centro de custo"
                             actionLabel="Cadastrar primeiro centro"
                             onAction={openCreate}
                           />
-                        </td>
+                        </Td>
                       </tr>
                     )
-                  : filtered.map((c, idx) => (
-                      <tr key={c.id} className={idx % 2 === 1 ? 'bg-[var(--bg-muted)]/40' : ''}>
-                        <td className="px-3 py-2 font-mono text-xs">{c.code}</td>
-                        <td className="px-3 py-2">{c.name}</td>
-                        <td className="px-3 py-2">
+                  : filtered.map((c) => (
+                      <tr key={c.id}>
+                        <Td className="font-mono text-xs">{c.code}</Td>
+                        <Td>{c.name}</Td>
+                        <Td>
                           {c.is_active ? <Badge>Ativo</Badge> : <Badge variant="muted">Inativo</Badge>}
-                        </td>
-                        <td className="px-3 py-2 flex gap-2">
-                          <Button variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => openEdit(c)}>
+                        </Td>
+                        <Td className="flex gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
                             Editar
                           </Button>
                           {c.is_active ? (
-                            <Button variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => setConfirmId(c.id)}>
+                            <Button variant="ghost" size="sm" onClick={() => setConfirmId(c.id)}>
                               Desativar
                             </Button>
                           ) : null}
-                        </td>
+                        </Td>
                       </tr>
                     ))}
-            </tbody>
-          </table>
-        </div>
+            </Tbody>
+          </Table>
       )}
       <Dialog
         open={dialogOpen}

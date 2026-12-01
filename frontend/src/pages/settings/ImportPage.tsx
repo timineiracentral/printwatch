@@ -1,3 +1,5 @@
+import { Checkbox } from '../../components/ui/Checkbox'
+import { Card } from '../../components/ui/Card'
 import { useState } from 'react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { triggerTemplateDownload } from '../../api/settings/import'
@@ -51,7 +53,7 @@ function ImportCard({
   const [error, setError] = useState<string | null>(null)
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+    <Card as="article" padding="lg" className="flex flex-col gap-4">
       <div>
         <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">{title}</h2>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
@@ -73,14 +75,12 @@ function ImportCard({
         aria-label={`Arquivo CSV para ${title}`}
         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
       />
-      <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
-        <input
-          type="checkbox"
-          checked={strict}
-          onChange={(e) => setStrict(e.target.checked)}
-        />
-        Modo estrito (rollback se houver erro)
-      </label>
+      <Checkbox
+        className="text-[var(--text-secondary)]"
+        checked={strict}
+        onChange={(e) => setStrict(e.target.checked)}
+        label="Modo estrito (rollback se houver erro)"
+      />
       {error ? <ErrorBanner message={error} /> : null}
       <Button
         variant="primary"
@@ -96,7 +96,7 @@ function ImportCard({
       >
         {importMutation.isPending ? 'Importando…' : 'Importar'}
       </Button>
-    </article>
+    </Card>
   )
 }
 
@@ -120,7 +120,7 @@ export function ImportPage() {
         ))}
       </div>
       {result ? (
-        <section className="mt-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <Card as="section" padding="lg" className="mt-8">
           <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
             Resultado — {resultLabel}
           </h2>
@@ -156,7 +156,7 @@ export function ImportPage() {
               </ul>
             </details>
           ) : null}
-        </section>
+        </Card>
       ) : null}
     </>
   )

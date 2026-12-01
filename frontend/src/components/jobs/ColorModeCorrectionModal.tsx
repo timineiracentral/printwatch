@@ -117,7 +117,7 @@ export function ColorModeCorrectionModal({
         <div className="flex gap-2">
           <Button
             variant="secondary"
-            className="min-h-8 px-2 text-xs"
+            size="sm"
             disabled={patch.isPending}
             onClick={() => void patch.mutateAsync({ lineId: line.id, mode: 'mono' })}
           >
@@ -125,7 +125,7 @@ export function ColorModeCorrectionModal({
           </Button>
           <Button
             variant="primary"
-            className="min-h-8 px-2 text-xs"
+            size="sm"
             disabled={patch.isPending}
             onClick={() => void patch.mutateAsync({ lineId: line.id, mode: 'color' })}
           >
@@ -139,7 +139,7 @@ export function ColorModeCorrectionModal({
       <div className="flex gap-2">
         <Button
           variant="secondary"
-          className="min-h-8 px-2 text-xs"
+          size="sm"
           disabled={patch.isPending}
           onClick={() => setConfirmOverride({ lineId: line.id, mode: 'mono' })}
         >
@@ -147,7 +147,7 @@ export function ColorModeCorrectionModal({
         </Button>
         <Button
           variant="primary"
-          className="min-h-8 px-2 text-xs"
+          size="sm"
           disabled={patch.isPending}
           onClick={() => setConfirmOverride({ lineId: line.id, mode: 'color' })}
         >
@@ -190,7 +190,7 @@ export function ColorModeCorrectionModal({
               <div className="mb-3 flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
-                  className="min-h-8 text-xs"
+                  size="sm"
                   disabled={patch.isPending}
                   onClick={() => void applyBulk('mono')}
                 >
@@ -198,7 +198,7 @@ export function ColorModeCorrectionModal({
                 </Button>
                 <Button
                   variant="primary"
-                  className="min-h-8 text-xs"
+                  size="sm"
                   disabled={patch.isPending}
                   onClick={() => void applyBulk('color')}
                 >

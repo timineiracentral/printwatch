@@ -1,4 +1,3 @@
-import { format, parseISO } from 'date-fns'
 import { ScrollText } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../components/layout/PageHeader'
@@ -8,42 +7,7 @@ import { ErrorBanner } from '../../components/ui/ErrorBanner'
 import { Table, TableSkeletonRows, Tbody, Td, Th, Thead } from '../../components/ui/Table'
 import { useSimpressAudit } from '../../hooks/useSimpressAudit'
 import type { MessageAuditRead } from '../../types/api'
-
-const STAGE_LABELS: Record<string, string> = {
-  new: 'Lançamento',
-  reminded_5d: '+5 dias',
-  reminded_10d: '+10 dias',
-  overdue_urgent: 'Urgente',
-  // D-13 — estágios Pago (19-04/19-05 emitem estas chaves).
-  pago_buttons: 'Confirmação Pago',
-  pago_reconfirm: 'Recheck Pago',
-  pago_inbound: 'Pago (WhatsApp)',
-}
-
-const PART_LABELS: Record<string, string> = {
-  text: 'Texto',
-  document: 'Documento',
-  buttons: 'Botões',
-  inbound: 'Resposta',
-}
-
-function formatTimestamp(iso: string): string {
-  return format(parseISO(iso), 'dd/MM/yyyy HH:mm')
-}
-
-function stageLabel(stage: string): string {
-  return STAGE_LABELS[stage] ?? stage
-}
-
-function partLabel(part: string): string {
-  return PART_LABELS[part] ?? part
-}
-
-function contactDisplay(row: MessageAuditRead): { text: string; mono: boolean } {
-  if (row.contact_name?.trim()) return { text: row.contact_name.trim(), mono: false }
-  if (row.contact_phone?.trim()) return { text: row.contact_phone.trim(), mono: true }
-  return { text: '—', mono: false }
-}
+import { contactDisplay, formatTimestamp, partLabel, stageLabel } from '../../lib/simpressLabels'
 
 function truncateMid(value: string, max = 24): { display: string; title?: string } {
   if (value.length <= max) return { display: value }

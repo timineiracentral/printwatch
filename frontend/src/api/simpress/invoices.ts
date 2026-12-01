@@ -1,9 +1,13 @@
 import { getJson, postJson } from '../client'
-import type { InvoiceRead } from '../../types/api'
+import type { InvoiceRead, InvoiceScope } from '../../types/api'
 
-export function fetchSimpressInvoices(q?: string): Promise<InvoiceRead[]> {
+export function fetchSimpressInvoices(
+  q?: string,
+  scope: InvoiceScope = 'open',
+): Promise<InvoiceRead[]> {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
+  if (scope !== 'open') params.set('scope', scope)
   return getJson<InvoiceRead[]>('/simpress/invoices', params)
 }
 

@@ -4,13 +4,14 @@ import {
   resumeInvoice,
   settleInvoice,
 } from '../api/simpress/invoices'
+import type { InvoiceScope } from '../types/api'
 
 const KEY = ['simpress', 'invoices'] as const
 
-export function useSimpressInvoices(q?: string) {
+export function useSimpressInvoices(q?: string, scope: InvoiceScope = 'open') {
   return useQuery({
-    queryKey: [...KEY, { q }],
-    queryFn: () => fetchSimpressInvoices(q),
+    queryKey: [...KEY, { q, scope }],
+    queryFn: () => fetchSimpressInvoices(q, scope),
   })
 }
 
@@ -20,6 +21,8 @@ function useInvoiceAction(action: (id: number) => Promise<unknown>) {
     mutationFn: (id: number) => action(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: KEY })
+      // settle/resume criam linha de audit.
+      void queryClient.invalidateQueries({ queryKey: ['simpress', 'audit'] })
     },
   })
 }

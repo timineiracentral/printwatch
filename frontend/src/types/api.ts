@@ -423,7 +423,18 @@ export interface InvoiceRead {
   user_paid_pending_recheck: boolean
   /** Data (YYYY-MM-DD) do recheck +7d do soft stop. */
   recheck_after: string | null
+  reminder_stage: string
+  launch_date: string | null
+  user_paid_at: string | null
+  last_send_at: string | null
+  last_send_stage: string | null
+  fail_count: number
+  last_fail_at: string | null
+  /** Origem do stop: portal fechou, admin quitou, soft (Pago no WhatsApp) ou ativa. */
+  stop_origin: 'portal' | 'admin' | 'soft' | null
 }
+
+export type InvoiceScope = 'open' | 'closed' | 'all'
 
 export interface SyncStatusRead {
   in_progress: boolean
@@ -487,6 +498,7 @@ export interface MessageAuditRead {
   stage: string
   part: string
   channel: string
+  invoice_id?: number | null
   contact_id?: number | null
   contact_name?: string | null
   contact_phone?: string | null

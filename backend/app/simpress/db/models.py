@@ -170,4 +170,7 @@ class MessageAudit(SimpressBase):
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     provider_message_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     variant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # ponytail: sem FK — audit append-only sobrevive a delete de fatura; se precisar
+    # de integridade, trocar por FK ON DELETE SET NULL via batch-alter.
+    invoice_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

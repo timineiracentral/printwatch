@@ -27,6 +27,7 @@ def append_audit(
     http_status: int | None = None,
     provider_message_id: str | None = None,
     variant_id: str | None = None,
+    invoice_id: int | None = None,
 ) -> MessageAudit:
     row = MessageAudit(
         channel=channel,
@@ -39,6 +40,7 @@ def append_audit(
         http_status=http_status,
         provider_message_id=provider_message_id,
         variant_id=variant_id,
+        invoice_id=invoice_id,
         created_at=_utc_now(),
     )
     db.add(row)
@@ -47,10 +49,11 @@ def append_audit(
     return row
 
 
-def list_audit(db: Session, limit: int = 100) -> list[MessageAudit]:
+def list_audit(
+    db: Session, limit: int = 100, invoice_id: int | None = None
+) -> list[MessageAudit]:
     cap = max(1, min(limit, 500))
-    return list(
-        db.scalars(
-            select(MessageAudit).order_by(MessageAudit.created_at.desc()).limit(cap)
-        )
-    )
+    q = select(MessageAudit)
+    if invoice_id is not None:
+        q = q.where(MessageAudit.invoice_id == invoice_id)
+    return list(db.scalars(q.order_by(MessageAudit.created_at.desc()).limit(cap)))

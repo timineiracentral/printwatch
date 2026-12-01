@@ -70,7 +70,7 @@ backend/scripts/smoke_*.sh
 backend/scripts/smoke_*.py
 
 .cursor/
-
+.claude/
 .docs/
 
 .gsd/
@@ -80,4 +80,6 @@ backend/scripts/smoke_*.py
 graphify-out/
 .graphify_labels.json.sig
 .graphify_root
-.claude
+
+# Guia local de agentes (não versionar)
+AGENTS.md

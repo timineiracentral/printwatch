@@ -5,6 +5,7 @@ Pacing D-07/D-08 é obrigatório (sem flag de desligamento nesta fase).
 from __future__ import annotations
 
 import asyncio
+import logging
 import random
 import re
 from dataclasses import dataclass, field
@@ -31,6 +32,8 @@ try:
     from app.simpress.clients.zapresponder import ZapResponderClient
 except ImportError:
     ZapResponderClient = None  # type: ignore[misc, assignment]
+
+logger = logging.getLogger(__name__)
 
 _SP = ZoneInfo("America/Sao_Paulo")
 
@@ -120,7 +123,7 @@ def _default_zap_factory() -> Any:
 def _stage_complete_for_invoice(
     db: Session, invoice: Any, stage: str
 ) -> bool:
-    contacts = links_service.list_contacts_for_cnpj(
+    contacts = links_service.contacts_for_cnpj(
         db, invoice.cnpj_id, include_inactive=False
     )
     if not contacts:
@@ -289,7 +292,7 @@ async def send_pago_buttons(
     if paid_service.is_hard_stop(paid_service.signals_for(invoice)):
         return 0
 
-    contacts = links_service.list_contacts_for_cnpj(
+    contacts = links_service.contacts_for_cnpj(
         db, invoice.cnpj_id, include_inactive=False
     )
     if not contacts:
@@ -470,149 +473,95 @@ async def run_remind_batch(
             today = _sp_today()
 
             for invoice in invoices_service.list_open_invoices(db):
-                stage_complete = _build_stage_complete_map(db, invoice)
-                due_stage = cadence_service.next_due_stage(
-                    invoice, today, stage_complete
-                )
-                if due_stage is None:
-                    # Retry do botão Pago nos dias em que o drip não tem nada a
-                    # fazer — sem isso um envio que falhou no lançamento nunca
-                    # voltaria, porque o gate de cadência já disse None.
-                    summary.sent_count += await _send_pago_after_launch(
-                        db, client, invoice, pacer=pacer, wa_mode=wa_mode
+                try:
+                    stage_complete = _build_stage_complete_map(db, invoice)
+                    due_stage = cadence_service.next_due_stage(
+                        invoice, today, stage_complete
                     )
-                    continue
-
-                contacts = links_service.list_contacts_for_cnpj(
-                    db, invoice.cnpj_id, include_inactive=False
-                )
-                if not contacts:
-                    continue
-
-                from app.simpress.db.models import Cnpj
-
-                cnpj_row = db.get(Cnpj, invoice.cnpj_id)
-                cnpj_name = cnpj_row.name if cnpj_row else ""
-
-                fields = _variant_fields(invoice, cnpj_name)
-
-                for contact in contacts:
-                    digits = phone.normalize_phone(contact.phone)
-                    try:
-                        phone.validate_phone(digits)
-                    except ValueError:
-                        audit_service.append_audit(
-                            db,
-                            channel="whatsapp",
-                            part="text",
-                            stage=due_stage,
-                            outcome="fail",
-                            contact_id=contact.id,
-                            contact_name=contact.name,
-                            contact_phone=digits,
+                    if due_stage is None:
+                        # Retry do botão Pago nos dias em que o drip não tem nada a
+                        # fazer — sem isso um envio que falhou no lançamento nunca
+                        # voltaria, porque o gate de cadência já disse None.
+                        summary.sent_count += await _send_pago_after_launch(
+                            db, client, invoice, pacer=pacer, wa_mode=wa_mode
                         )
                         continue
 
-                    if wa_mode == "oficial":
-                        # Um POST template cobre texto+doc (D-15 adaptado ao Oficial).
-                        already_text = send_claims.has_claim(
-                            db,
-                            invoice_id=invoice.id,
-                            stage=due_stage,
-                            contact_id=contact.id,
-                            part="text",
-                        )
-                        already_doc = send_claims.has_claim(
-                            db,
-                            invoice_id=invoice.id,
-                            stage=due_stage,
-                            contact_id=contact.id,
-                            part="document",
-                        )
-                        if already_text and already_doc:
-                            continue
+                    contacts = links_service.contacts_for_cnpj(
+                        db, invoice.cnpj_id, include_inactive=False
+                    )
+                    if not contacts:
+                        continue
 
-                        doc_url: str | None = None
+                    from app.simpress.db.models import Cnpj
+
+                    cnpj_row = db.get(Cnpj, invoice.cnpj_id)
+                    cnpj_name = cnpj_row.name if cnpj_row else ""
+
+                    fields = _variant_fields(invoice, cnpj_name)
+
+                    for contact in contacts:
+                        digits = phone.normalize_phone(contact.phone)
                         try:
-                            doc_url = document_store.public_url(invoice)
+                            phone.validate_phone(digits)
                         except ValueError:
-                            doc_url = None
-                        file_name = f"boleto-{invoice.invoice_number}.zip"
-                        variables = _oficial_template_variables(
-                            contact_name=contact.name or "",
-                            fields=fields,
-                            doc_url=doc_url,
-                            file_name=file_name,
-                        )
-
-                        await _pace_before_post()
-                        ok, http_status, provider_id = await _try_send_template(
-                            client,
-                            number=digits,
-                            template_name=simpress_settings.zap_template_remind,
-                            language=simpress_settings.zap_template_lang,
-                            variables=variables,
-                        )
-
-                        audit_service.append_audit(
-                            db,
-                            channel="whatsapp",
-                            part="template",
-                            stage=due_stage,
-                            outcome="ok" if ok else "fail",
-                            contact_id=contact.id,
-                            contact_name=contact.name,
-                            contact_phone=digits,
-                            http_status=http_status,
-                            provider_message_id=provider_id,
-                            variant_id=simpress_settings.zap_template_remind
-                            if ok
-                            else None,
-                        )
-                        await _pace_after_post()
-                        if ok:
-                            for part in ("text", "document"):
-                                if not send_claims.has_claim(
-                                    db,
-                                    invoice_id=invoice.id,
-                                    stage=due_stage,
-                                    contact_id=contact.id,
-                                    part=part,
-                                ):
-                                    send_claims.record_success(
-                                        db,
-                                        invoice_id=invoice.id,
-                                        stage=due_stage,
-                                        contact_id=contact.id,
-                                        part=part,
-                                        provider_message_id=provider_id,
-                                    )
-                            summary.sent_count += 1
-                        continue
-
-                    for part in ("text", "document"):
-                        if send_claims.has_claim(
-                            db,
-                            invoice_id=invoice.id,
-                            stage=due_stage,
-                            contact_id=contact.id,
-                            part=part,
-                        ):
-                            continue
-
-                        await _pace_before_post()
-
-                        if part == "text":
-                            variant_id, body = variants.pick_variant(
-                                due_stage, fields
-                            )
-                            ok, http_status, provider_id = await _try_send_text(
-                                client, number=digits, message=body
-                            )
                             audit_service.append_audit(
                                 db,
                                 channel="whatsapp",
                                 part="text",
+                                stage=due_stage,
+                                outcome="fail",
+                                contact_id=contact.id,
+                                contact_name=contact.name,
+                                contact_phone=digits,
+                            )
+                            continue
+
+                        if wa_mode == "oficial":
+                            # Um POST template cobre texto+doc (D-15 adaptado ao Oficial).
+                            already_text = send_claims.has_claim(
+                                db,
+                                invoice_id=invoice.id,
+                                stage=due_stage,
+                                contact_id=contact.id,
+                                part="text",
+                            )
+                            already_doc = send_claims.has_claim(
+                                db,
+                                invoice_id=invoice.id,
+                                stage=due_stage,
+                                contact_id=contact.id,
+                                part="document",
+                            )
+                            if already_text and already_doc:
+                                continue
+
+                            doc_url: str | None = None
+                            try:
+                                doc_url = document_store.public_url(invoice)
+                            except ValueError:
+                                doc_url = None
+                            file_name = f"boleto-{invoice.invoice_number}.zip"
+                            variables = _oficial_template_variables(
+                                contact_name=contact.name or "",
+                                fields=fields,
+                                doc_url=doc_url,
+                                file_name=file_name,
+                            )
+
+                            await _pace_before_post()
+                            ok, http_status, provider_id = await _try_send_template(
+                                client,
+                                number=digits,
+                                template_name=simpress_settings.zap_template_remind,
+                                language=simpress_settings.zap_template_lang,
+                                variables=variables,
+                            )
+
+                            audit_service.append_audit(
+                                db,
+                                channel="whatsapp",
+                                part="template",
                                 stage=due_stage,
                                 outcome="ok" if ok else "fail",
                                 contact_id=contact.id,
@@ -620,7 +569,115 @@ async def run_remind_batch(
                                 contact_phone=digits,
                                 http_status=http_status,
                                 provider_message_id=provider_id,
-                                variant_id=variant_id if ok else None,
+                                variant_id=simpress_settings.zap_template_remind
+                                if ok
+                                else None,
+                            )
+                            await _pace_after_post()
+                            if ok:
+                                for part in ("text", "document"):
+                                    if not send_claims.has_claim(
+                                        db,
+                                        invoice_id=invoice.id,
+                                        stage=due_stage,
+                                        contact_id=contact.id,
+                                        part=part,
+                                    ):
+                                        send_claims.record_success(
+                                            db,
+                                            invoice_id=invoice.id,
+                                            stage=due_stage,
+                                            contact_id=contact.id,
+                                            part=part,
+                                            provider_message_id=provider_id,
+                                        )
+                                summary.sent_count += 1
+                            continue
+
+                        for part in ("text", "document"):
+                            if send_claims.has_claim(
+                                db,
+                                invoice_id=invoice.id,
+                                stage=due_stage,
+                                contact_id=contact.id,
+                                part=part,
+                            ):
+                                continue
+
+                            await _pace_before_post()
+
+                            if part == "text":
+                                variant_id, body = variants.pick_variant(
+                                    due_stage, fields
+                                )
+                                ok, http_status, provider_id = await _try_send_text(
+                                    client, number=digits, message=body
+                                )
+                                audit_service.append_audit(
+                                    db,
+                                    channel="whatsapp",
+                                    part="text",
+                                    stage=due_stage,
+                                    outcome="ok" if ok else "fail",
+                                    contact_id=contact.id,
+                                    contact_name=contact.name,
+                                    contact_phone=digits,
+                                    http_status=http_status,
+                                    provider_message_id=provider_id,
+                                    variant_id=variant_id if ok else None,
+                                )
+                                await _pace_after_post()
+                                if ok:
+                                    send_claims.record_success(
+                                        db,
+                                        invoice_id=invoice.id,
+                                        stage=due_stage,
+                                        contact_id=contact.id,
+                                        part="text",
+                                        provider_message_id=provider_id,
+                                    )
+                                    summary.sent_count += 1
+                                continue
+
+                            # document part
+                            doc_url = None
+                            try:
+                                doc_url = document_store.public_url(invoice)
+                            except ValueError:
+                                doc_url = None
+
+                            if doc_url is None:
+                                audit_service.append_audit(
+                                    db,
+                                    channel="whatsapp",
+                                    part="document",
+                                    stage=due_stage,
+                                    outcome="fail",
+                                    contact_id=contact.id,
+                                    contact_name=contact.name,
+                                    contact_phone=digits,
+                                )
+                                await _pace_after_post()
+                                continue
+
+                            file_name = f"boleto-{invoice.invoice_number}.zip"
+                            ok, http_status, provider_id = await _try_send_document(
+                                client,
+                                number=digits,
+                                url=doc_url,
+                                file_name=file_name,
+                            )
+                            audit_service.append_audit(
+                                db,
+                                channel="whatsapp",
+                                part="document",
+                                stage=due_stage,
+                                outcome="ok" if ok else "fail",
+                                contact_id=contact.id,
+                                contact_name=contact.name,
+                                contact_phone=digits,
+                                http_status=http_status,
+                                provider_message_id=provider_id,
                             )
                             await _pace_after_post()
                             if ok:
@@ -629,76 +686,27 @@ async def run_remind_batch(
                                     invoice_id=invoice.id,
                                     stage=due_stage,
                                     contact_id=contact.id,
-                                    part="text",
+                                    part="document",
                                     provider_message_id=provider_id,
                                 )
                                 summary.sent_count += 1
-                            continue
 
-                        # document part
-                        doc_url = None
-                        try:
-                            doc_url = document_store.public_url(invoice)
-                        except ValueError:
-                            doc_url = None
+                    if _stage_complete_for_invoice(db, invoice, due_stage):
+                        advance = _STAGE_ADVANCE.get(due_stage)
+                        if advance is not None:
+                            invoice.reminder_stage = advance
+                            invoice.updated_at = _utc_now()
+                            db.add(invoice)
+                            db.commit()
 
-                        if doc_url is None:
-                            audit_service.append_audit(
-                                db,
-                                channel="whatsapp",
-                                part="document",
-                                stage=due_stage,
-                                outcome="fail",
-                                contact_id=contact.id,
-                                contact_name=contact.name,
-                                contact_phone=digits,
-                            )
-                            await _pace_after_post()
-                            continue
-
-                        file_name = f"boleto-{invoice.invoice_number}.zip"
-                        ok, http_status, provider_id = await _try_send_document(
-                            client,
-                            number=digits,
-                            url=doc_url,
-                            file_name=file_name,
-                        )
-                        audit_service.append_audit(
-                            db,
-                            channel="whatsapp",
-                            part="document",
-                            stage=due_stage,
-                            outcome="ok" if ok else "fail",
-                            contact_id=contact.id,
-                            contact_name=contact.name,
-                            contact_phone=digits,
-                            http_status=http_status,
-                            provider_message_id=provider_id,
-                        )
-                        await _pace_after_post()
-                        if ok:
-                            send_claims.record_success(
-                                db,
-                                invoice_id=invoice.id,
-                                stage=due_stage,
-                                contact_id=contact.id,
-                                part="document",
-                                provider_message_id=provider_id,
-                            )
-                            summary.sent_count += 1
-
-                if _stage_complete_for_invoice(db, invoice, due_stage):
-                    advance = _STAGE_ADVANCE.get(due_stage)
-                    if advance is not None:
-                        invoice.reminder_stage = advance
-                        invoice.updated_at = _utc_now()
-                        db.add(invoice)
-                        db.commit()
-
-                # Mesmo dia do lançamento: o botão sai logo depois do lembrete.
-                summary.sent_count += await _send_pago_after_launch(
-                    db, client, invoice, pacer=pacer, wa_mode=wa_mode
-                )
+                    # Mesmo dia do lançamento: o botão sai logo depois do lembrete.
+                    summary.sent_count += await _send_pago_after_launch(
+                        db, client, invoice, pacer=pacer, wa_mode=wa_mode
+                    )
+                except Exception as exc:  # CR-02: uma fatura ruim não aborta o batch
+                    logger.exception("remind batch: invoice %s failed", invoice.id)
+                    db.rollback()
+                    summary.errors.append(_sanitize_error(str(exc)))
 
             if min_posts_for_test is not None:
                 while pacer.post_count < min_posts_for_test:

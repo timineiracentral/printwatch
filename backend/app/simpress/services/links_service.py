@@ -63,6 +63,16 @@ def list_contacts_for_cnpj(
     db: Session, cnpj_id: int, *, include_inactive: bool = False
 ) -> list[ContactRead]:
     _get_cnpj_or_404(db, cnpj_id)
+    return contacts_for_cnpj(db, cnpj_id, include_inactive=include_inactive)
+
+
+def contacts_for_cnpj(
+    db: Session, cnpj_id: int, *, include_inactive: bool = False
+) -> list[ContactRead]:
+    """Sem guard HTTP (jobs): CNPJ inexistente/inativo → []. CR-02."""
+    cnpj = db.get(Cnpj, cnpj_id)
+    if cnpj is None or not cnpj.is_active:
+        return []
     stmt = (
         select(Contact)
         .join(CnpjContact, CnpjContact.contact_id == Contact.id)
